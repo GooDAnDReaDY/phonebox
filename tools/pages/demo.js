@@ -469,6 +469,10 @@
       // off by default, so it shows only where a widget or the shared list picks Ollama
       { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
         { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
+      // off by default, so it shows only where a widget or the shared list picks Z.ai
+      { id: 'zai', name: 'Z.ai', plan: 'pro', updatedAt: n - 120e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 42.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 8.1, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
     ] };
   }
 
