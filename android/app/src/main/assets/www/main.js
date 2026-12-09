@@ -1547,6 +1547,7 @@ export const Q_STYLE = {
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
   zai: { color: '#4ade80', light: '#166534', logo: '◇' },
+  minimax: { color: '#f472b6', light: '#831843', logo: '◆' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
 };
 

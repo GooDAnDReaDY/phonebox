@@ -477,6 +477,10 @@
       { id: 'zai', name: 'Z.ai', plan: 'pro', updatedAt: n - 120e3, extra: null, error: null, codex: null, source: 'local', limits: [
         { label: '5-hour', percent: 42.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
         { label: 'Weekly', percent: 8.1, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
+      // off by default, so it shows only where a widget or the shared list picks MiniMax
+      { id: 'minimax', name: 'MiniMax', plan: 'Max', updatedAt: n - 110e3, extra: 'M2.1', error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 17.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 9, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
     ] };
   }
 
