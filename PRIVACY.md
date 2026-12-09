@@ -224,6 +224,18 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
   read only while **Show Cline session titles on the phone** is also on, and with it
   off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
+- **zcode sessions** (off by default; **Settings › General › AI sessions › Show zcode sessions**): while enabled, the agent
+  scans the session folders under `~/.zcode/cli/agents` and reads the `metadata.json` of each session's own agent (the
+  subagents' own files are not read as sessions). Only the session id, working directory, status, times and token counters
+  are kept for the panel; the agent's description is read only while **Show zcode session titles on the phone** is also on,
+  and with it off no title is kept or sent. Prompts, replies and tool arguments are never shown, stored or sent. Nothing is
+  asked of the network. Turning the setting off stops the scan and forgets what was read.
+- **MiniMax Code sessions** (off by default; **Settings › General › AI sessions › Show MiniMax Code sessions**): while enabled,
+  the agent scans the dated session folders under `~/.minimax/v2/sessions` and reads each session's `manifest.json` and
+  `llm-call.json`, and the timestamps of its `messages.jsonl` (the last line for the last activity, the first lines for the
+  first question, and only while **Show MiniMax Code session titles on the phone** is also on). Only the session id, status,
+  times and model are kept for the panel; prompts, replies and tool arguments are never shown, stored or sent. Nothing is
+  asked of the network. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
