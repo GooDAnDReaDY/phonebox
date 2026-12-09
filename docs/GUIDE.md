@@ -307,6 +307,13 @@ restart it after changing or removing the key). PhoneBox asks
 quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
 The key is never written to the log or sent to the phone.
 
+**Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
+it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
+(`%APPDATA%\Command Code\app-state.json`) as the app wrote it: the 5-hour and weekly windows, the credits left in the
+month, the plan and the end of the paid period. Nothing is requested from the network, the API key in the app's `auth.json` is
+never touched, and the summary never leaves this computer. The card shows when the app last fetched the account, so a reading
+that is out of date is visible.
+
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
 account-wide limits through `codex app-server` even when no Codex session is active. It runs every few minutes while
