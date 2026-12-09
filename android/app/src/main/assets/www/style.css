@@ -716,7 +716,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-width: 420px) { .q-grid { flex-direction: column; } }
 
 /* ---------- sessions & GitHub ---------- */
-.w-sessions, .w-github { padding: 10px 12px; display: flex; flex-direction: column; }
+.w-sessions, .w-github, .w-gitea { padding: 10px 12px; display: flex; flex-direction: column; }
 .w-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; min-width: 0; }
 /* The WorkBuddy light: one dot in this widget's own header instead of a band across every screen. It has no transition
    and no animation on purpose — a colour that moves is a second thing to look at, and the point is to be read from the

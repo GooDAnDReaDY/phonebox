@@ -118,6 +118,11 @@
   // docs/TRELLO.md). "key" and "token" are write-only and never reach the phone; the cards are read only while a Task board
   // widget or an enabled rule uses them, every 5 minutes, with GET requests to api.trello.com only.
   "trello": { "enabled": false },
+  // The user's own Gitea server for the Gitea widget (off by default; Settings › General › Gitea, see docs/GITEA.md).
+  // "host" is the server's address (http or https; it never reaches the phone) and "token" an access token (write-only).
+  // The pull requests are read only while a Gitea widget is on an enabled page, every 5 minutes, with GET requests to that
+  // server only.
+  "gitea": { "enabled": false },
   // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
   // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.

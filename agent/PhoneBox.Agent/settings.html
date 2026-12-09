@@ -902,6 +902,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
       </div>
 
+      <div class="card" data-status="gitea.enabled" data-area="connections">
+        <h3 data-i18n="s.gitea.title">Gitea</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gitea.enabled" aria-labelledby="giteaEnabledLabel"><span></span></label> <span id="giteaEnabledLabel" data-i18n="s.gitea.enable">Connect Gitea (for the Gitea widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gitea.hint">Read-only: the agent reads your pull requests every 5 minutes, only while a Gitea widget is on an enabled page, and never changes anything. Paste the server's address and an access token; the token is write-only and never leaves this computer. Step by step: docs/GITEA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="giteaHost" data-i18n="s.gitea.host">Server address</label><input id="giteaHost" type="text" autocomplete="off" spellcheck="false" placeholder="https://gitea.example.com"></div>
+          <div class="field"><label for="giteaToken" data-i18n="s.gitea.token">Access token</label><input id="giteaToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="giteaTokenRemove" data-i18n="s.gitea.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+      </div>
+
       <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
         <h3 data-i18n="s.klipper.title">Klipper printers</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
@@ -1496,6 +1507,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
@@ -3915,6 +3927,23 @@ for (const [field, flag, id] of [['key', 'keySet', 'trelloKey'], ['token', 'toke
     cfg.trello[field] = ''; $(id).value = ''; renderTrello(); changed();
   };
 }
+// Gitea: the access token is write-only like the Slack token ("tokenSet" instead); "Remove" sends an empty one
+function renderGitea() {
+  const saved = !!cfg.gitea.tokenSet && cfg.gitea.token !== '';
+  $('giteaHost').value = typeof cfg.gitea.host === 'string' ? cfg.gitea.host : '';
+  $('giteaToken').value = typeof cfg.gitea.token === 'string' ? cfg.gitea.token : '';
+  $('giteaToken').placeholder = saved ? '••••••••' : '';
+  $('giteaTokenRemove').hidden = !saved;
+}
+$('giteaHost').oninput = () => { cfg.gitea.host = $('giteaHost').value; changed(); };
+$('giteaToken').oninput = () => {
+  if ($('giteaToken').value) cfg.gitea.token = $('giteaToken').value;
+  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
+  else if (cfg.gitea.tokenSet && cfg.gitea.removing) cfg.gitea.token = '';
+  else delete cfg.gitea.token;
+  changed();
+};
+$('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -6088,6 +6117,7 @@ function bindForm() {
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
+  renderGitea();
   renderOllamaKey();
   renderZaiKey();
   renderSlackScopes();
@@ -6267,6 +6297,7 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
+  cfg.gitea ??= { enabled: false };
   cfg.ollama ??= {};
   cfg.zai ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
