@@ -468,8 +468,8 @@ your Bambu account password: on the X1, P1, H2 series and X2D under **Settings â
 A1 mini under **Settings â€º LAN Only Mode**, next to the IP address. Bambu Studio's **Device** tab shows it too for a
 printer in LAN mode. Press **Test** to pin the printer's certificate and again to check the code, then add the widget: the
 agent connects to a printer only while a widget shows it. The widget's **Camera** option shows the printer's camera as
-well (on the X1, H2, P2S and X2D series, with LAN Mode Liveview on the printer and ffmpeg on the computer): a picture now
-and then, or live pictures. More in [BAMBU.md](BAMBU.md).
+well (on the X1, H2, P2S and X2D series, with LAN Mode Liveview on the printer and ffmpeg on the computer, and on the A1
+and P1 series without either): a picture now and then, or live pictures. More in [BAMBU.md](BAMBU.md).
 
 ### GitHub stars
 

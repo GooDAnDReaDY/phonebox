@@ -74,7 +74,7 @@ Studio reaches, turn on **LAN Only** mode and **Developer Mode** on the printer,
 The agent connects to a printer only while a **Bambu Lab printer** widget on an enabled page shows it (a widget with no
 printer name shows every printer). With no such widget it holds no connection, and removing the widget, turning its page
 off or turning the setting off closes it. A printer accepts only a few connections at a time: the agent uses one per
-printer; Bambu Studio, Bambu Handy and other tools use their own.
+printer, and one more for its camera while a widget shows that; Bambu Studio, Bambu Handy and other tools use their own.
 
 ## What the widget shows
 
@@ -91,22 +91,25 @@ seconds) or **Live pictures** (a few pictures a second).
 
 ## The camera
 
-The widget's **Camera** option shows the printer's camera next to its progress. It works with the printers that serve a
-camera stream over the local network: the **X1, X1C, X1E, H2, P2S and X2D** series. The A1 and P1 series have a camera
-too, but they serve it in their own way, which this widget does not read.
+The widget's **Camera** option shows the printer's camera next to its progress. It works with every printer that
+has a camera and serves it on the local network: the **X1, X1C, X1E, H2, P2S and X2D** series (an RTSP stream on port
+322) and the **A1, A1 mini, P1S and P1P** series (JPEG pictures on port 6000). The agent tries both and the first one
+with a picture wins, so the widget does not have to know the kind of printer.
 
 Two things have to be in place:
 
 - On the printer, turn on **LAN Mode Liveview** (**Settings › Network**, or **Settings › LAN-only** on an H2). Without it
-  the printer serves no stream, and the widget says that it is off.
-- On the computer, **ffmpeg** has to be there: the agent runs it to pull the stream and turn it into pictures. It looks in
-  PATH; the path can also be set in **Settings › General › Cameras**, the same field the IP cameras use.
+  the printer serves no stream, and the widget says that it is off. The A1 and P1 series need no switch: on an A1 or A1
+  mini the camera itself has to be on under **Settings › Camera Options › Video**.
+- On the computer, **ffmpeg** has to be there for the RTSP stream; the pictures the A1 and P1 series send need no
+  ffmpeg. It looks in PATH; the path can also be set in **Settings › General › Cameras**, the same field the IP cameras
+  use.
 
-The agent pulls the stream from the printer itself, over the local network (port 322, TLS), with the LAN access code from
-the settings, and sends the phone the pictures. The address and the code stay on the computer, and nothing of the stream
-goes to Bambu's cloud. The printer's certificate is its own (self-signed), so this stream is not checked against it; the
-MQTT connection to the same printer is pinned to the certificate that was read in **Settings › General › Bambu Lab
-printers**.
+The agent pulls the stream from the printer itself, over the local network (port 322 or 6000, TLS), with the LAN
+access code from the settings, and sends the phone the pictures. The address and the code stay on the computer, and
+nothing of the stream goes to Bambu's cloud. The printer's certificate is its own (self-signed), so these streams are not
+checked against it; the MQTT connection to the same printer is pinned to the certificate that was read in **Settings ›
+General › Bambu Lab printers**.
 
 The stream is pulled only while the widget is on an enabled page and its **Camera** option is on; a few seconds after the
 last request it is closed, so the printer is not busy with it when nobody looks.
