@@ -300,7 +300,7 @@ has no quota and is not asked.
 The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
 PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
 reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
-restart it after changing the key). PhoneBox asks
+restart it after changing or removing the key). PhoneBox asks
 [`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
 quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
 The key is never written to the log or sent to the phone.
