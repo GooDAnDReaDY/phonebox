@@ -879,9 +879,11 @@ and only as Gentle Shell, never twice.
 
 Cline sessions (opt-in: **Settings › General › Cline sessions**, off by default) show recent local Cline
 sessions from `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`): the model, the status, the times and the
-token counters of each session (prompts, replies and tool arguments are never retained or sent). The title Cline
-wrote for the session, or its first question, reaches the phone only when **Show Cline session titles on the
-phone** is also on.
+token counters of each session (prompts, replies and tool arguments are never retained or sent). A session whose
+process is gone is not shown as running: the record keeps its last status, but nothing runs any more. The title Cline
+wrote for the session reaches the phone only when **Show Cline session titles on the phone** is also on; the first
+question is never used for the row, so a session without a title of its own shows its short name (the working folder and
+a short id), and the working directory itself is shown only while a title is shared.
 
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in

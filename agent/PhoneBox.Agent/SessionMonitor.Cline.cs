@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 
@@ -7,43 +8,44 @@ public sealed partial class SessionMonitor
 {
     private const int ClineMaxSessions = 50;
     private const int ClineMaxTitle = 120;
+    /// <summary>How often the store is walked again: the pass runs every 2 seconds, the folders rarely change.</summary>
+    private const int ClineDiscoveryIntervalMs = 30_000;
     private static readonly TimeSpan ClineWindow = TimeSpan.FromHours(3);
     private static readonly TimeSpan ClineBusyWindow = TimeSpan.FromMinutes(3);
+
+    // per root: when it is scanned again, and the sessions it holds
+    private readonly ConcurrentDictionary<string, (long Next, (string Id, string File, DateTime Updated)[] Sessions)> _clineDiscovery = new(StringComparer.Ordinal);
+    // per record file: what it says, reused while the file does not change
+    private readonly ConcurrentDictionary<string, (string Stamp, bool Titles, ClineParsed Parsed)> _clineParsed = new();
+
+    /// <summary>What the record of a session says about it.</summary>
+    private sealed record ClineParsed(string SessionId, string Cwd, string? Model, long Started, int? Pid,
+        long? Input, long? Output, long? Cached, string? Title, string Status);
 
     /// <summary>
     /// Recent Cline sessions, from <paramref name="sessionsRoot"/> (or the Cline session store: CLINE_SESSION_DATA_DIR,
     /// else CLINE_DATA_DIR/sessions, else CLINE_DIR/data/sessions, else ~/.cline/data/sessions). Every session has a
     /// folder there, named after the session, with the session's own record (id.json): the id, the source (the CLI or
     /// the desktop app), the status, the model, the working directory, the times and, in its metadata, the title Cline
-    /// wrote for it. Only that record is read: the messages of the session are never opened.
+    /// wrote for it. Only that record is read: the messages of the session are never opened, and neither is its first
+    /// question.
     /// </summary>
-    internal IEnumerable<AgentSession> ReadCline(string? sessionsRoot = null, bool titles = false)
+    /// <param name="titles">Whether the title Cline wrote may be shown.</param>
+    /// <param name="isAlive">Whether the process of a session still runs: the record keeps saying "running" after
+    /// Cline was killed, so the process itself decides whether the session is busy.</param>
+    internal IEnumerable<AgentSession> ReadCline(string? sessionsRoot = null, bool titles = false, Func<int, bool>? isAlive = null)
     {
         var root = sessionsRoot ?? ClineSessionsRoot();
         if (!Directory.Exists(root)) yield break;
 
+        var alive = isAlive ?? Alive;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)ClineWindow.TotalMilliseconds;
 
-        var shown = new List<(string Id, string File, DateTime Updated)>();
-        foreach (var dir in ClineSessionDirs(root))
-        {
-            var file = ClineRecord(dir);
-            if (file is null) continue;
-            try
-            {
-                var info = new FileInfo(file);
-                if (!info.Exists || info.LastWriteTimeUtc <= DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime) continue;
-                shown.Add((Path.GetFileName(dir), file, info.LastWriteTimeUtc));
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
-        foreach (var (id, file, updated) in shown.OrderByDescending(x => x.Updated).Take(ClineMaxSessions))
+        foreach (var (id, file, updated) in ClineDiscover(root, cutoff).OrderByDescending(x => x.Updated).Take(ClineMaxSessions))
         {
             AgentSession? session = null;
-            try { session = ClineSession(id, file, updated, titles, now); }
+            try { session = ClineSession(id, file, updated, titles, now, alive); }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
                 log.LogDebug("cline sessions: {Msg}", ex.Message);
@@ -52,17 +54,46 @@ public sealed partial class SessionMonitor
         }
     }
 
-    /// <summary>The session folders of the store, the ones that hold a session record.</summary>
+    /// <summary>
+    /// The sessions of the store, found again at most every 30 seconds. The pass runs every 2 seconds and would
+    /// otherwise walk the whole store and look for every record each time.
+    /// </summary>
+    private (string Id, string File, DateTime Updated)[] ClineDiscover(string root, long cutoff)
+    {
+        if (_clineDiscovery.TryGetValue(root, out var cached) && Environment.TickCount64 < cached.Next) return cached.Sessions;
+
+        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
+        var found = new List<(string Id, string File, DateTime Updated)>();
+        foreach (var dir in ClineSessionDirs(root))
+        {
+            var file = ClineRecord(dir);
+            if (file is null) continue;
+            try
+            {
+                var info = new FileInfo(file);
+                if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
+                found.Add((Path.GetFileName(dir), file, info.LastWriteTimeUtc));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        var sessions = found.ToArray();
+        // a session that is gone must not stay in the parsed cache
+        var active = new HashSet<string>(sessions.Select(s => s.File), StringComparer.Ordinal);
+        foreach (var gone in _clineParsed.Keys.Where(k => !active.Contains(k)).ToList()) _clineParsed.TryRemove(gone, out _);
+        _clineDiscovery[root] = (Environment.TickCount64 + ClineDiscoveryIntervalMs, sessions);
+        return sessions;
+    }
+
+    /// <summary>The session folders of the store.</summary>
     private static IEnumerable<string> ClineSessionDirs(string root)
     {
         string[] dirs;
         try { dirs = Directory.GetDirectories(root); }
         catch (IOException) { yield break; }
         catch (UnauthorizedAccessException) { yield break; }
-        foreach (var dir in dirs)
-        {
-            if (ClineRecord(dir) is not null) yield return dir;
-        }
+        foreach (var dir in dirs) yield return dir;
     }
 
     /// <summary>The session's own record: the file named after the folder, else the only other .json in it.</summary>
@@ -96,50 +127,99 @@ public sealed partial class SessionMonitor
         return Path.Combine(home, "data", "sessions");
     }
 
-    private AgentSession? ClineSession(string id, string file, DateTime updated, bool titles, long now)
+    /// <summary>
+    /// The record of a session, read again only when its file changed: the pass runs every 2 seconds and the record of
+    /// every session would be read each time.
+    /// </summary>
+    private ClineParsed? ClineParse(string file, bool titles)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(file));
-        var root = doc.RootElement;
-        var sessionId = ClineStr(root, "session_id") ?? id;
-        var cwd = ClineStr(root, "cwd") ?? "";
-        var model = ClineStr(root, "model");
-        var started = ClineTime(root, "started_at");
-        if (started is null) return null;
+        string stamp;
+        try
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists) return null;
+            stamp = info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture)
+                + ":" + info.Length.ToString(CultureInfo.InvariantCulture);
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
 
+        if (_clineParsed.TryGetValue(file, out var cached) && cached.Stamp == stamp && cached.Titles == titles)
+            return cached.Parsed;
+
+        ClineParsed? parsed = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            var root = doc.RootElement;
+            if (ClineTime(root, "started_at") is { } started)
+            {
+                var usage = ClineProp(root, "metadata") is { } meta ? ClineProp(meta, "usage") : null;
+                parsed = new ClineParsed(
+                    ClineStr(root, "session_id") ?? "",
+                    ClineStr(root, "cwd") ?? "",
+                    ClineStr(root, "model"),
+                    started,
+                    ClineNum(root, "pid") is { } pid ? (int)pid : null,
+                    ClineNum(usage, "inputTokens"),
+                    ClineNum(usage, "outputTokens"),
+                    ClineNum(usage, "cacheReadTokens"),
+                    titles ? ClineTitle(root) : null,
+                    (ClineStr(root, "status") ?? "").Trim().ToLowerInvariant());
+            }
+        }
+        catch (JsonException) { return null; }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+
+        if (parsed is not null) _clineParsed[file] = (stamp, titles, parsed);
+        return parsed;
+    }
+
+    private AgentSession? ClineSession(string id, string file, DateTime updated, bool titles, long now, Func<int, bool> alive)
+    {
+        var parsed = ClineParse(file, titles);
+        if (parsed is null) return null;
+
+        var sessionId = string.IsNullOrWhiteSpace(parsed.SessionId) ? id : parsed.SessionId;
         var last = new DateTimeOffset(DateTime.SpecifyKind(updated, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
-        var status = ClineStatus(root, now - last < (long)ClineBusyWindow.TotalMilliseconds);
-        var name = ClineName(cwd, sessionId);
-        var usage = ClineProp(root, "metadata") is { } meta ? ClineProp(meta, "usage") : null;
+        // The record keeps saying "running" after Cline was killed: the process itself tells whether it still runs.
+        var running = parsed.Pid is not { } pid || alive(pid);
+        var status = ClineStatus(parsed.Status, now - last < (long)ClineBusyWindow.TotalMilliseconds, running);
+        var name = ClineName(parsed.Cwd, sessionId);
+        // Without a title of its own the row shows the short name (the folder and the short id): the working directory
+        // alone tells two sessions of the same folder apart by nothing.
+        var project = parsed.Title is null ? name : parsed.Cwd;
 
         return new AgentSession(
             Id: "cline:" + sessionId,
             Tool: "cline",
             Name: name,
-            Project: cwd,
+            Project: project,
             Status: status,
             WaitingFor: null,
             Since: last,
-            StartedAt: started.Value,
-            Pid: ClineNum(root, "pid") is { } pid ? (int)pid : null,
-            Model: string.IsNullOrWhiteSpace(model) ? null : model,
-            TotalTokens: ClineTotal(usage),
-            InputTokens: ClineNum(usage, "inputTokens"),
-            OutputTokens: ClineNum(usage, "outputTokens"),
-            CachedInputTokens: ClineNum(usage, "cacheReadTokens"),
-            Title: titles ? ClineTitle(root) : null,
+            StartedAt: parsed.Started,
+            Pid: running ? parsed.Pid : null,
+            Model: parsed.Model,
+            TotalTokens: ClineTotal(parsed.Input, parsed.Output),
+            InputTokens: parsed.Input,
+            OutputTokens: parsed.Output,
+            CachedInputTokens: parsed.Cached,
+            Title: parsed.Title,
             UntitledName: name);
     }
 
     /// <summary>
     /// The status of the session: the one Cline wrote, else what the times say. Cline writes idle, starting,
-    /// running, pending, stopping, completed, cancelled, failed and error.
+    /// running, pending, stopping, completed, cancelled, failed and error. A session whose process is gone is not busy:
+    /// the record keeps its last status, but nothing runs any more.
     /// </summary>
-    private static string ClineStatus(JsonElement root, bool fresh)
+    private static string ClineStatus(string status, bool fresh, bool running)
     {
-        var status = (ClineStr(root, "status") ?? "").Trim().ToLowerInvariant();
         return status switch
         {
-            "running" or "starting" or "pending" => "busy",
+            "running" or "starting" or "pending" => running ? "busy" : "idle",
             "stopping" or "cancelled" => "stopped",
             "completed" => "completed",
             "failed" or "error" => "failed",
@@ -159,26 +239,14 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>
-    /// The title of the session: the one Cline wrote for it, else its first question. Both are read only while the
-    /// titles are shared.
+    /// The title of the session: the one Cline wrote for it, and nothing else. The first question is never used for
+    /// the row, so no prompt text can reach the phone; with no title the row keeps its short name.
     /// </summary>
     private static string? ClineTitle(JsonElement root)
     {
         if (ClineProp(root, "metadata") is { } meta && ClineStr(meta, "title") is { Length: > 0 } title)
             return ClineClean(title);
-        var prompt = ClineStr(root, "prompt");
-        if (string.IsNullOrWhiteSpace(prompt)) return null;
-        return ClineClean(ClinePromptText(prompt));
-    }
-
-    /// <summary>The text of the first question: Cline wraps it in a tag, and only the text is the question.</summary>
-    private static string ClinePromptText(string prompt)
-    {
-        var text = prompt.Trim();
-        var open = text.IndexOf('>');
-        var close = text.LastIndexOf('<');
-        if (open >= 0 && close > open) text = text[(open + 1)..close].Trim();
-        return text;
+        return null;
     }
 
     private static string ClineClean(string text)
@@ -188,10 +256,8 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>The tokens of the session: what it sent, what it got back, and what it read from the cache.</summary>
-    private static long? ClineTotal(JsonElement? usage)
+    private static long? ClineTotal(long? input, long? output)
     {
-        var input = ClineNum(usage, "inputTokens");
-        var output = ClineNum(usage, "outputTokens");
         if (input is null && output is null) return null;
         return (input ?? 0) + (output ?? 0);
     }
