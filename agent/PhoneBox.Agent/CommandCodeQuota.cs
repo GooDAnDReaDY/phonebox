@@ -6,14 +6,31 @@ namespace PhoneBox.Agent;
 /// <summary>
 /// The account summary the Command Code app keeps on this computer: the credits left in the month, the plan and the end
 /// of the paid period, and the 5-hour and weekly windows.
-/// The app writes <c>%APPDATA%\Command Code\app-state.json</c> and refreshes it when it asks for the account. PhoneBox
-/// only reads that file: nothing is requested from the network, and the API key in <c>auth.json</c> is never touched.
+/// The app writes <c>app-state.json</c> in its app-data folder (Windows: <c>%APPDATA%\Command Code</c>, macOS:
+/// <c>~/Library/Application Support/Command Code</c>) and refreshes it when it asks for the account. PhoneBox only reads that
+/// file: nothing is requested from the network, and the API key in <c>auth.json</c> is never touched.
 /// </summary>
 internal static class CommandCodeQuota
 {
-    /// <summary>Where the Command Code app keeps its state. Windows only: the app is Windows-only.</summary>
-    internal static string DefaultStatePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Command Code", "app-state.json");
+    /// <summary>Where the Command Code app keeps its state on this system.</summary>
+    internal static string DefaultStatePath => StatePath(
+        OperatingSystem.IsWindows(),
+        OperatingSystem.IsMacOS(),
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+
+    /// <summary>
+    /// The path of the app's state file. .NET's ApplicationData is %APPDATA% on Windows but ~/.config on macOS, so the
+    /// macOS path is ~/Library/Application Support and Linux follows XDG_CONFIG_HOME.
+    /// </summary>
+    internal static string StatePath(bool windows, bool macos, string home, string? xdgConfigHome, string windowsAppData)
+    {
+        var appData = windows ? windowsAppData
+            : macos ? Path.Combine(home, "Library", "Application Support")
+            : string.IsNullOrWhiteSpace(xdgConfigHome) ? Path.Combine(home, ".config") : xdgConfigHome;
+        return Path.Combine(appData, "Command Code", "app-state.json");
+    }
 
     /// <summary>The windows the app reports: the field in its state, the label on the card and the length of the window.</summary>
     internal static readonly (string Field, string Label, long WindowSec)[] Windows =

@@ -4,8 +4,8 @@ using PhoneBox.Agent;
 using Xunit;
 
 /// <summary>
-/// Command Code's account summary, as the app writes it to %APPDATA%\Command Code\app-state.json. These tests never
-/// read that file and never touch the network.
+/// Command Code's account summary, as the app writes it to app-state.json in its app-data folder (%APPDATA%\Command Code on
+/// Windows, ~/Library/Application Support/Command Code on macOS). These tests never read that file and never touch the network.
 /// </summary>
 public sealed class CommandCodeQuotaTests : IDisposable
 {
@@ -109,7 +109,7 @@ public sealed class CommandCodeQuotaTests : IDisposable
 
         await agent.CommandCodeTickAsync(1796664020944, CancellationToken.None);
 
-        var provider = Assert.Single(agent.Snapshot().Where(p => p.Id == "commandcode"));
+        var provider = Assert.Single(agent.Snapshot(), p => p.Id == "commandcode");
         Assert.Equal("Command Code", provider.Name);
         Assert.Equal("Individual Goat", provider.Plan);
         Assert.Equal(2, provider.Limits.Count);
@@ -127,8 +127,58 @@ public sealed class CommandCodeQuotaTests : IDisposable
 
         await agent.CommandCodeTickAsync(1796664020944, CancellationToken.None);
 
-        var provider = Assert.Single(agent.Snapshot().Where(p => p.Id == "commandcode"));
+        var provider = Assert.Single(agent.Snapshot(), p => p.Id == "commandcode");
         Assert.NotNull(provider.Error);
         Assert.Empty(provider.Limits);
+    }
+
+    [Fact]
+    public void TheStatePathIsTheAppDataFolderOfThisSystem()
+    {
+        // .NET's ApplicationData is %APPDATA% on Windows but ~/.config on macOS, so macOS uses Application Support.
+        var mac = CommandCodeQuota.StatePath(windows: false, macos: true, home: "/Users/v", xdgConfigHome: null, windowsAppData: "C:/Users/v/AppData/Roaming");
+        Assert.Equal(Path.Combine("/Users/v", "Library", "Application Support", "Command Code", "app-state.json"), mac);
+
+        var win = CommandCodeQuota.StatePath(windows: true, macos: false, home: "/Users/v", xdgConfigHome: null, windowsAppData: "C:/Users/v/AppData/Roaming");
+        Assert.Equal(Path.Combine("C:/Users/v/AppData/Roaming", "Command Code", "app-state.json"), win);
+
+        var linux = CommandCodeQuota.StatePath(windows: false, macos: false, home: "/home/v", xdgConfigHome: null, windowsAppData: "C:/Users/v/AppData/Roaming");
+        Assert.Equal(Path.Combine("/home/v", ".config", "Command Code", "app-state.json"), linux);
+
+        var xdg = CommandCodeQuota.StatePath(windows: false, macos: false, home: "/home/v", xdgConfigHome: "/xdg", windowsAppData: "C:/Users/v/AppData/Roaming");
+        Assert.Equal(Path.Combine("/xdg", "Command Code", "app-state.json"), xdg);
+    }
+
+    [Fact]
+    public async Task TurningItOffAndOnAgainReadsTheFileAtOnce()
+    {
+        var statePath = Path.Combine(_root, "app-state.json");
+        await File.WriteAllTextAsync(statePath, State);
+        var configPath = Path.Combine(_root, "config.json");
+        await File.WriteAllTextAsync(configPath, Config("commandcode"));
+        var store = new ConfigStore(configPath);
+        var agent = new QuotaMonitor(store, new ListLogger<QuotaMonitor>()) { CommandCodeStatePath = statePath };
+
+        await agent.CommandCodeTickAsync(1796664020944, CancellationToken.None);
+        Assert.Equal("Individual Goat", Assert.Single(agent.Snapshot(), p => p.Id == "commandcode").Plan);
+
+        // turned off: the card is gone, and the next read is due at once
+        store.Save(Config(null));
+        await agent.CommandCodeTickAsync(1796664021944, CancellationToken.None);
+        Assert.DoesNotContain(agent.Snapshot(), p => p.Id == "commandcode");
+
+        // turned on again: the file is read right away, not after the minute the last read set
+        await File.WriteAllTextAsync(statePath, State.Replace("individual-goat", "pro"));
+        store.Save(Config("commandcode"));
+        await agent.CommandCodeTickAsync(1796664022944, CancellationToken.None);
+        Assert.Equal("Pro", Assert.Single(agent.Snapshot(), p => p.Id == "commandcode").Plan);
+    }
+
+    // A page with a quota ring on Command Code, or one on another provider when the provider is null.
+    private static string Config(string? provider)
+    {
+        var options = provider is null ? "{}" : "{ \"provider\": \"" + provider + "\" }";
+        return "{ \"pages\": [ { \"id\": \"p\", \"title\": \"P\", \"enabled\": true, \"widgets\": [ { \"id\": \"w\", \"type\": \"quotaring\","
+            + " \"x\": 0, \"y\": 0, \"w\": 3, \"h\": 3, \"options\": " + options + " } ] } ] }";
     }
 }

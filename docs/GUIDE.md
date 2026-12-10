@@ -309,9 +309,11 @@ The key is never written to the log or sent to the phone.
 
 **Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
 it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
-(`%APPDATA%\Command Code\app-state.json`) as the app wrote it: the 5-hour and weekly windows, the credits left in the
-month, the plan and the end of the paid period. Nothing is requested from the network, the API key in the app's `auth.json` is
-never touched, and the summary never leaves this computer. The card shows when the app last fetched the account, so a reading
+(`%APPDATA%\Command Code\app-state.json` on Windows, `~/Library/Application Support/Command Code/app-state.json` on
+macOS) as the app wrote it: the 5-hour and weekly windows, the credits left in the
+month, the plan and the end of the paid period. Nothing is requested from the network, and the API key in the app's `auth.json` is
+never touched. Both files stay on this computer; the phone gets only the parsed values (the windows, the credits left, the plan
+and the end of the paid period), over the local link, for the quota card. The card shows when the app last fetched the account, so a reading
 that is out of date is visible.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).

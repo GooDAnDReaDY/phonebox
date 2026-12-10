@@ -23,6 +23,8 @@ public sealed partial class QuotaMonitor
         if (!IsCommandCodeEnabled())
         {
             _commandCode = null;
+            // Turned off: the next read is due at once, so turning it back on shows the account without waiting a minute.
+            _commandCodeNextAt = 0;
             return;
         }
         if (nowMs < _commandCodeNextAt) return;

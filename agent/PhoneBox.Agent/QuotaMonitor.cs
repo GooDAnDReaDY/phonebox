@@ -35,8 +35,9 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
 ///  - Ollama: ollama.com/api/balance with the API key in OLLAMA_API_KEY, only while a page shows Ollama quotas.
 ///  - Z.ai: api.z.ai/api/monitor/usage/quota/limit with the API key in ZAI_API_KEY, only while a page shows Z.ai quotas.
-///  - Command Code: the account summary the Command Code app keeps on this computer (%APPDATA%\Command Code\app-state.json),
-///    read as the app wrote it: no request, no key, nothing sent anywhere.
+///  - Command Code: the account summary the Command Code app keeps on this computer (Windows:
+///    %APPDATA%\Command Code\app-state.json, macOS: ~/Library/Application Support/Command Code\app-state.json), read as the app
+///    wrote it: no request, no key, nothing sent anywhere.
 /// </summary>
 public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonitor> log) : BackgroundService
 {
