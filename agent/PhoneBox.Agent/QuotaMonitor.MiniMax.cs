@@ -34,7 +34,7 @@ public sealed partial class QuotaMonitor
     internal const string MiniMaxNoKeyMessage =
         "Add a MiniMax Token Plan key in Settings › AI quotas & CodexBar, or set MINIMAX_API_KEY (MINIMAX_CN_API_KEY for the China site)";
 
-    private enum MiniMaxResult { Ok, Limited, Refused, Offline, Unrecognized, Failed }
+    private enum MiniMaxResult { Ok, Limited, Refused, Offline, Unrecognized, Failed, Disabled }
 
     /// <summary>MiniMax is polled only while an enabled page shows MiniMax quotas. Unit tests without a config poll it.</summary>
     internal bool IsMiniMaxEnabled() => config is null || config.Get().ShowMiniMaxQuota();
@@ -99,6 +99,10 @@ public sealed partial class QuotaMonitor
                 next = answeredMs + (long)Math.Clamp((retryAfter ?? TimeSpan.FromMinutes(5)).TotalMilliseconds, 0, 3_600_000);
                 _minimax = KeepMiniMax($"MiniMax is limiting quota checks; trying again at {DateTimeOffset.FromUnixTimeMilliseconds(next).ToLocalTime():HH:mm}");
                 break;
+            case MiniMaxResult.Disabled:
+                // Turned off while the pass was running: nothing is left on the card and nothing is asked again.
+                _minimax = null;
+                return;
             default:
                 if (result != MiniMaxResult.Offline) _minimaxOffline = 0;
                 _minimax = KeepMiniMax(message ?? "Could not fetch the quota");
@@ -119,6 +123,8 @@ public sealed partial class QuotaMonitor
         var offline = true;
         foreach (var host in MiniMaxQuota.Hosts(key.China))
         {
+            // The provider may have been turned off while the first host was being asked: then the next host is not asked.
+            if (!IsMiniMaxEnabled()) return (MiniMaxResult.Disabled, null, null);
             try
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, host + MiniMaxQuota.UsagePath);
@@ -165,7 +171,13 @@ public sealed partial class QuotaMonitor
                 continue;
             }
         }
-        if (offline && last is not null) return (MiniMaxResult.Offline, null, last);
+        if (offline && last is not null)
+        {
+            // No host of the site answered: the counter grows with every such pass, so a network that stays down is not
+            // asked every 30 seconds for ever; the back-off of 1, 2, 4, 8 and 15 minutes takes over.
+            ++_minimaxOffline;
+            return (MiniMaxResult.Offline, null, last);
+        }
         return (MiniMaxResult.Failed, null, last);
     }
 

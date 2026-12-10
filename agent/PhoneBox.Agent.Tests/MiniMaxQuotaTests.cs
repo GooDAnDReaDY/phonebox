@@ -205,6 +205,60 @@ public sealed class MiniMaxQuotaTests : IDisposable
     }
 
     [Fact]
+    public async Task OfflineChecksRetryQuicklyThenBackOff()
+    {
+        var (agent, http, _) = Agent();
+        http.Reply = _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "no route");
+        var t = Now;
+        // Each pass asks both hosts of the site.
+        for (var i = 0; i <= QuotaMonitor.MiniMaxOfflineRetries; i++)
+        {
+            await agent.MiniMaxTickAsync(t, default);
+            Assert.Equal((i + 1) * 2, http.Urls.Count);
+            t += 30_000;
+        }
+        // The retries are used up: the next check backs off for a minute instead of 30 seconds.
+        await agent.MiniMaxTickAsync(t, default);
+        Assert.Equal(QuotaMonitor.MiniMaxOfflineRetries * 2 + 2, http.Urls.Count);
+        await agent.MiniMaxTickAsync(t + 30_000, default);
+        Assert.Equal(QuotaMonitor.MiniMaxOfflineRetries * 2 + 4, http.Urls.Count);
+        Assert.Contains("Could not reach MiniMax", Assert.Single(agent.Snapshot(Now), p => p.Id == "minimax").Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheSecondHostIsNotTriedWhenMiniMaxIsTurnedOff()
+    {
+        var configPath = Path.Combine(_root, "config.json");
+        await File.WriteAllTextAsync(configPath, Config("minimax"));
+        var store = new ConfigStore(configPath);
+        var http = new Script();
+        var agent = new QuotaMonitor(store, new ListLog())
+        {
+            MiniMaxKeySource = () => new MiniMaxQuota.KeyInfo(Key, false),
+            HttpHandler = http,
+        };
+        http.Reply = _ =>
+        {
+            // MiniMax is turned off while the first host is being asked.
+            store.Save(Config(null));
+            throw new HttpRequestException(HttpRequestError.ConnectionError, "no route");
+        };
+
+        await agent.MiniMaxTickAsync(Now, default);
+
+        Assert.Single(http.Urls); // the second host is not asked
+        Assert.DoesNotContain(agent.Snapshot(Now), p => p.Id == "minimax");
+    }
+
+    // A page with a quota ring on MiniMax, or one on another provider when the provider is null.
+    private static string Config(string? provider)
+    {
+        var options = provider is null ? "{}" : "{ \"provider\": \"" + provider + "\" }";
+        return "{ \"pages\": [ { \"id\": \"p\", \"title\": \"P\", \"enabled\": true, \"widgets\": [ { \"id\": \"w\", \"type\": \"quotaring\","
+            + " \"x\": 0, \"y\": 0, \"w\": 3, \"h\": 3, \"options\": " + options + " } ] } ] }";
+    }
+
+    [Fact]
     public async Task NoKeySaysHowToSetOneAndSendsNothing()
     {
         var (agent, http, _) = Agent(key: null);

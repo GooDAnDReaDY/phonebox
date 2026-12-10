@@ -325,7 +325,7 @@ that is out of date is visible.
 pick it in a widget) and paste the key in **MiniMax API key** below it. The key is write-only: the page never shows it
 again, and **Remove the saved key** clears it. Without a saved key PhoneBox uses the `MINIMAX_API_KEY` environment
 variable (on Windows, `setx MINIMAX_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user,
-without a restart, unless the agent itself started with `MINIMAX_API_KEY` set; then restart it after changing the key).
+without a restart, unless the agent itself started with `MINIMAX_API_KEY` set; then restart it after changing or removing the key).
 For the China site, set `MINIMAX_CN_API_KEY` instead: its key comes from that variable, and the China hosts are used.
 PhoneBox asks `minimax.io/v1/token_plan/remains` every 3 minutes, only while an enabled page shows MiniMax quotas. The
 card shows the plan name, the model and the share of the 5-hour and weekly windows already used, with the reset time.
