@@ -900,10 +900,11 @@ question is never used for the row, so a session without a title of its own show
 a short id), and the working directory itself is shown only while a title is shared.
 
 Command Code sessions (opt-in: **Settings › General › Command Code sessions**, off by default) show recent local
-Command Code sessions from `~/.commandcode/projects`, one folder per working directory: the session id, the working
-directory, the status and the times of each session (prompts, replies and tool arguments are never retained or sent).
-The title Command Code wrote for the session, or its first question, reaches the phone only when **Show Command Code
-session titles on the phone** is also on.
+Command Code sessions from `~/.commandcode/projects`, one folder per working directory: the session id, the status
+and the times of each session (prompts, replies and tool arguments are never retained or sent). The row is named after the
+working folder and a short id, so two sessions of the same folder do not look alike; the working directory itself is
+shown only while a title is shared. The title Command Code wrote for the session reaches the phone only when **Show
+Command Code session titles on the phone** is also on; the first question is never used for the row.
 
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in
@@ -1099,8 +1100,8 @@ disconnected and come back, or the receiver has been plugged in again.
   records Cline writes under `~/.cline/data/sessions`; only the session id, the working directory, the status, the
   model, the times and the token counters are kept, never prompts, replies or tool arguments. Command Code sessions
   (opt-in in **Settings › General › Command Code sessions**) come from recent transcript files under
-  `~/.commandcode/projects`; only the session id, the working directory, the status and the times are kept, never
-  prompts, replies or tool arguments.
+  `~/.commandcode/projects`; only the session id, the status and the times are kept (with the name of the working
+  folder and a short id as the row's name), never prompts, replies or tool arguments.
 - **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
   and **Also watch Cursor in WSL** (Settings › General › Cursor sessions) read the same files in the running distros'
   default users' homes, through `\\wsl.localhost\<distro>`, like OpenCode in WSL: only distros that are already

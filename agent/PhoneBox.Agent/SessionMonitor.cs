@@ -113,7 +113,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "gentle-shell" when !gentleShell => s with { Title = null },
             "vibe" when !vibe => s with { Title = null },
             "cline" when !cline => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
-            "commandcode" when !commandCode => s with { Title = null, Name = s.UntitledName ?? s.Name },
+            "commandcode" when !commandCode => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "workbuddy" when !workbuddy => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             _ => s,
         }).ToList();

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 
@@ -7,15 +8,20 @@ public sealed partial class SessionMonitor
 {
     private const int CommandCodeMaxSessions = 50;
     private const int CommandCodeMaxTitle = 120;
+    /// <summary>How often the store is walked again: the pass runs every 2 seconds, the folders rarely change.</summary>
+    private const int CommandCodeDiscoveryIntervalMs = 30_000;
     private static readonly TimeSpan CommandCodeWindow = TimeSpan.FromHours(3);
     private static readonly TimeSpan CommandCodeBusyWindow = TimeSpan.FromMinutes(3);
+
+    // per root: when it is scanned again, and the sessions it holds
+    private readonly ConcurrentDictionary<string, (long Next, (string Id, string Transcript, DateTime Updated)[] Sessions)> _commandCodeDiscovery = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Recent Command Code sessions, from <paramref name="projectsRoot"/> (or ~/.commandcode/projects). One folder per
     /// working directory, and in it one file per session: the transcript (id.jsonl, whose first line holds the session id,
-    /// the time it started and the working directory), the session's own metadata (id.meta.json, with the title Command
-    /// Code wrote for it) and its turns (id.checkpoints.jsonl, whose first line holds the first question). Only the first
-    /// line of the transcript and of the turns are read: prompts, replies and tool arguments stay in the file.
+    /// the time it started and the working directory) and the session's own metadata (id.meta.json, with the title Command
+    /// Code wrote for it). Only the first line of the transcript is read: prompts, replies and tool arguments stay in the
+    /// file, and the first question of the session is never used for the row.
     /// </summary>
     internal IEnumerable<AgentSession> ReadCommandCode(string? projectsRoot = null, bool titles = false)
     {
@@ -24,13 +30,37 @@ public sealed partial class SessionMonitor
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)CommandCodeWindow.TotalMilliseconds;
-        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
 
-        var shown = new List<(string Id, string Transcript, DateTime Updated)>();
-        foreach (var dir in Directory.EnumerateDirectories(root))
+        foreach (var (id, transcript, updated) in CommandCodeDiscover(root, cutoff).OrderByDescending(x => x.Updated).Take(CommandCodeMaxSessions))
         {
-            IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(dir, "*.jsonl"); }
+            AgentSession? session = null;
+            try { session = CommandCodeSession(id, transcript, updated, titles, now); }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                log.LogDebug("command code sessions: {Msg}", ex.Message);
+            }
+            if (session is not null) yield return session;
+        }
+    }
+
+    /// <summary>
+    /// The sessions of the store, found again at most every 30 seconds. The pass runs every 2 seconds and would
+    /// otherwise walk every folder of the store each time.
+    /// </summary>
+    private (string Id, string Transcript, DateTime Updated)[] CommandCodeDiscover(string root, long cutoff)
+    {
+        if (_commandCodeDiscovery.TryGetValue(root, out var cached) && Environment.TickCount64 < cached.Next) return cached.Sessions;
+
+        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
+        var found = new List<(string Id, string Transcript, DateTime Updated)>();
+        string[] dirs;
+        try { dirs = Directory.GetDirectories(root); }
+        catch (IOException) { dirs = []; }
+        catch (UnauthorizedAccessException) { dirs = []; }
+        foreach (var dir in dirs)
+        {
+            string[] files;
+            try { files = Directory.GetFiles(dir, "*.jsonl"); }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
             foreach (var file in files)
@@ -41,23 +71,16 @@ public sealed partial class SessionMonitor
                 {
                     var info = new FileInfo(file);
                     if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
-                    shown.Add((Path.GetFileNameWithoutExtension(file), file, info.LastWriteTimeUtc));
+                    found.Add((Path.GetFileNameWithoutExtension(file), file, info.LastWriteTimeUtc));
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
         }
 
-        foreach (var (id, transcript, updated) in shown.OrderByDescending(x => x.Updated).Take(CommandCodeMaxSessions))
-        {
-            AgentSession? session = null;
-            try { session = CommandCodeSession(id, transcript, updated, titles, now); }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-            {
-                log.LogDebug("command code sessions: {Msg}", ex.Message);
-            }
-            if (session is not null) yield return session;
-        }
+        var sessions = found.ToArray();
+        _commandCodeDiscovery[root] = (Environment.TickCount64 + CommandCodeDiscoveryIntervalMs, sessions);
+        return sessions;
     }
 
     private AgentSession? CommandCodeSession(string id, string transcript, DateTime updated, bool titles, long now)
@@ -77,50 +100,41 @@ public sealed partial class SessionMonitor
         var last = new DateTimeOffset(DateTime.SpecifyKind(updated, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
         var busy = now - last < (long)CommandCodeBusyWindow.TotalMilliseconds;
         var name = CommandCodeName(cwd, sessionId);
+        var title = titles ? CommandCodeTitle(transcript) : null;
+        // Without a title of its own the row shows the short name (the folder and the short id): the working directory
+        // alone tells two sessions of the same folder apart by nothing.
+        var project = title is null ? name : cwd;
 
         return new AgentSession(
             Id: "commandcode:" + sessionId,
             Tool: "commandcode",
             Name: name,
-            Project: cwd,
+            Project: project,
             Status: busy ? "busy" : "idle",
             WaitingFor: null,
             Since: last,
             StartedAt: started.Value,
-            Title: titles ? CommandCodeTitle(transcript) : null,
+            Title: title,
             UntitledName: name);
     }
 
     /// <summary>
-    /// The title of the session: the one Command Code wrote for it, else the first question of its turns file. Both are
-    /// read only while the titles are shared.
+    /// The title of the session: the one Command Code wrote for it, and nothing else. The first question of its turns
+    /// file is never used for the row, so no prompt text can reach the phone; with no title the row shows its short name.
     /// </summary>
     private static string? CommandCodeTitle(string transcript)
     {
         var id = Path.GetFileNameWithoutExtension(transcript);
         var folder = Path.GetDirectoryName(transcript) ?? "";
         var meta = Path.Combine(folder, id + ".meta.json");
-        if (File.Exists(meta))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(meta));
-                if (CommandCodeStr(doc.RootElement, "title") is { Length: > 0 } title) return CommandCodeClean(title);
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { }
-        }
-
-        var turns = Path.Combine(folder, id + ".checkpoints.jsonl");
-        if (!File.Exists(turns)) return null;
+        if (!File.Exists(meta)) return null;
         try
         {
-            using var reader = new StreamReader(new FileStream(turns, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-            var line = reader.ReadLine();
-            if (string.IsNullOrWhiteSpace(line)) return null;
-            using var doc = JsonDocument.Parse(line);
-            return CommandCodeStr(doc.RootElement, "prompt") is { Length: > 0 } prompt ? CommandCodeClean(prompt) : null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(meta));
+            if (CommandCodeStr(doc.RootElement, "title") is { Length: > 0 } title) return CommandCodeClean(title);
         }
-        catch (Exception ex) when (ex is IOException or JsonException) { return null; }
+        catch (Exception ex) when (ex is IOException or JsonException) { }
+        return null;
     }
 
     /// <summary>The row's name without a shared title: the project folder and a short session id, as the other tools do it.</summary>

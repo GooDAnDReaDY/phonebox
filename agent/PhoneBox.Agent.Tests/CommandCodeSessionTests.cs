@@ -32,6 +32,8 @@ public sealed class CommandCodeSessionTests : IDisposable
         return path;
     }
 
+    private string ProjectsRoot() => Path.Combine(_root, "commandcode", "projects");
+
     [Fact]
     public void ASessionReportsItsProjectStatusAndTimes()
     {
@@ -39,14 +41,15 @@ public sealed class CommandCodeSessionTests : IDisposable
         var started = now.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
         Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", started);
 
-        var session = Assert.Single(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects")));
+        var session = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
         Assert.Equal("commandcode:51b466ee-9e53-4d43-bf8a-98c094de2341", session.Id);
         Assert.Equal("commandcode", session.Tool);
-        Assert.Equal("/work/phonebox", session.Project);
         Assert.Equal("busy", session.Status); // the transcript was just written
         Assert.Equal(now.AddMinutes(-20).ToUnixTimeMilliseconds(), session.StartedAt);
         Assert.Null(session.Title); // the titles are not shared yet
         Assert.Equal("phonebox-51b466", session.Name);
+        // without a title the row shows the short name, so two sessions of one folder do not look alike
+        Assert.Equal("phonebox-51b466", session.Project);
     }
 
     [Fact]
@@ -57,24 +60,28 @@ public sealed class CommandCodeSessionTests : IDisposable
         Write(Path.Combine(Path.GetDirectoryName(path)!, "51b466ee-9e53-4d43-bf8a-98c094de2341.meta.json"),
             "{\"title\":\"DSH Plugin Audit\"}");
 
-        var shared = Assert.Single(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects"), titles: true));
+        var shared = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
         Assert.Equal("DSH Plugin Audit", shared.Title);
+        Assert.Equal("/work/phonebox", shared.Project); // the working directory goes under the title
 
-        var hidden = Assert.Single(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects"), titles: false));
+        var hidden = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: false));
         Assert.Null(hidden.Title);
         Assert.Equal("phonebox-51b466", hidden.Name);
+        Assert.Equal("phonebox-51b466", hidden.Project);
     }
 
     [Fact]
-    public void TheFirstQuestionIsTheTitleWhenTheSessionWroteNone()
+    public void TheFirstQuestionIsNeverUsedForTheTitle()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
         var path = Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
         Write(Path.Combine(Path.GetDirectoryName(path)!, "51b466ee-9e53-4d43-bf8a-98c094de2341.checkpoints.jsonl"),
             "{\"id\":\"t\",\"turnNumber\":1,\"prompt\":\"list the plugins\",\"messageCount\":0}" + NL);
 
-        var session = Assert.Single(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects"), titles: true));
-        Assert.Equal("list the plugins", session.Title);
+        var session = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
+        Assert.Null(session.Title); // no title of its own: the row keeps its short name
+        Assert.Equal("phonebox-51b466", session.Name);
+        Assert.Equal("phonebox-51b466", session.Project);
     }
 
     [Fact]
@@ -84,7 +91,7 @@ public sealed class CommandCodeSessionTests : IDisposable
         Write(Path.Combine(folder, "51b466ee-9e53-4d43-bf8a-98c094de2341.checkpoints.jsonl"),
             "{\"id\":\"t\",\"turnNumber\":1,\"prompt\":\"list the plugins\",\"messageCount\":0}" + NL);
 
-        Assert.Empty(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects"), titles: true));
+        Assert.Empty(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
     }
 
     [Fact]
@@ -94,7 +101,32 @@ public sealed class CommandCodeSessionTests : IDisposable
         var path = Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", old);
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-5));
 
-        Assert.Empty(_monitor.ReadCommandCode(Path.Combine(_root, "commandcode", "projects")));
+        Assert.Empty(_monitor.ReadCommandCode(ProjectsRoot()));
+    }
+
+    [Fact]
+    public void TheStoreIsWalkedAgainOnlyEveryThirtySeconds()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
+        Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+
+        // The pass runs every 2 seconds and would walk every folder each time: the walk is cached for 30 seconds,
+        // so a session started in between shows up with the next walk.
+        Transcript("61b466ee-9e53-4d43-bf8a-98c094de2342", "/work/phonebox", now);
+        Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+    }
+
+    [Fact]
+    public void AHandEditedNullSectionDoesNotBreakTheMonitor()
+    {
+        var path = Path.Combine(_root, "config.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, "{\"commandCode\": null}");
+
+        var config = new ConfigStore(path).Get();
+        Assert.NotNull(config.CommandCode);
+        Assert.False(config.CommandCode.Sessions);
     }
 
     [Fact]
