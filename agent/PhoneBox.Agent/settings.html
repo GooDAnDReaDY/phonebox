@@ -1219,6 +1219,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="cline.shareSessionTitles"> <span data-i18n="s.cline.shareSessionTitles">Show Cline session titles on the phone (Cline writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-status="commandCode.sessions" data-area="ai">
+        <h3 data-i18n="s.commandCode.title">Command Code sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.commandCode.hint">Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session's id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>

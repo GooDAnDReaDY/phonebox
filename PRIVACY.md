@@ -224,6 +224,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
   read only while **Show Cline session titles on the phone** is also on, and with it
   off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
+- **Command Code sessions** (off by default; **Settings › General › Command Code sessions**): while enabled, the
+  agent scans the session files under `~/.commandcode/projects` (one folder per working directory, about every 30 seconds
+  for discovery) and reads the first line of each session's transcript (`<id>.jsonl`), its own metadata
+  (`<id>.meta.json`) and the first line of its turns (`<id>.checkpoints.jsonl`). Only the session id, the working
+  directory, the status and the times are kept for the panel; the prompts, the replies and the tool arguments are
+  never shown, stored or sent. Titles are read only while **Show Command Code session titles on the phone** is also
+  on, and with it off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

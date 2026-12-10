@@ -78,6 +78,10 @@ public sealed class AgentConfig
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
     [JsonPropertyName("cline")]
     public ClineConfig Cline { get; set; } = new();
+    /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
+    /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
+    [JsonPropertyName("commandCode")]
+    public CommandCodeConfig CommandCode { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -698,6 +702,15 @@ public sealed class AntigravityConfig
     /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
     public bool Sessions { get; set; }
     /// <summary>Show each Antigravity chat's title from its local annotation file on the phone (off by default).</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class CommandCodeConfig
+{
+    /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
+    /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
 }
 
