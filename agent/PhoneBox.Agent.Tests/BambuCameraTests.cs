@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -52,7 +53,7 @@ public sealed class BambuCameraTests : IDisposable
         public void Dispose() => Disposed = true;
     }
 
-    private (BambuCamera Camera, List<(FakeRun Run, Action<byte[]> Frame, string[] Args)> Runs, Action<int> Advance) Make(ConfigStore store, string? ffmpeg = "ffmpeg")
+    private (BambuCamera Camera, List<(FakeRun Run, Action<byte[]> Frame, string[] Args)> Runs, Action<int> Advance) Make(ConfigStore store, string? ffmpeg = "ffmpeg", Func<string?, string?>? cameraStream = null)
     {
         var runs = new List<(FakeRun, Action<byte[]>, string[])>();
         long now = 1_000_000;
@@ -61,7 +62,7 @@ public sealed class BambuCameraTests : IDisposable
             var r = new FakeRun();
             runs.Add((r, onFrame, args));
             return r;
-        }, () => now, () => ffmpeg, timer: false);
+        }, () => now, () => ffmpeg, timer: false, cameraStream: cameraStream);
         return (camera, runs, ms => now += ms);
     }
 
@@ -268,6 +269,68 @@ public sealed class BambuCameraTests : IDisposable
         Assert.True(Assert.Single(runs).Run.Disposed);
     }
 
+    [Fact]
+    public void OnlyAJpegIsAPicture()
+    {
+        Assert.True(BambuJpegStream.IsJpeg(Jpeg(1)));
+        Assert.False(BambuJpegStream.IsJpeg(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }));
+        Assert.False(BambuJpegStream.IsJpeg(new byte[] { 0x00, 0x01 }));
+    }
+
+    [Fact]
+    public async Task APrinterThatRefusesTheStreamSendsNoPicture()
+    {
+        // the X1, H2, P2S and X2D series serve no camera on port 6000: they refuse the stream there
+        using var printer = new FakePrinter(refuse: true);
+        var pictures = 0;
+        var stream = new BambuJpegStream(new BambuPrinter { Name = "X2D", Host = Host, Serial = Serial, AccessCode = Code },
+            _ => Interlocked.Increment(ref pictures));
+        Assert.NotNull(await printer.WaitForLogin());
+        for (var i = 0; i < 100 && !stream.HasEnded; i++) await Task.Delay(50);
+        Assert.True(stream.HasEnded);
+        Assert.Equal("no-picture", stream.State);
+        // what came back is not a picture and never reaches the phone
+        Assert.Equal(0, Volatile.Read(ref pictures));
+    }
+
+    [Fact]
+    public void APrinterThatSaysItServesNoStreamIsNotPulled()
+    {
+        var (camera, runs, _) = Make(Store(), cameraStream: _ => "disable");
+        using var _ = camera;
+        var answer = camera.Frame(null, "p/w", "X2D");
+        Assert.Equal(503, answer.Status);
+        Assert.Empty(runs); // no ffmpeg for a printer that says it serves no stream
+        // and the widget is told the camera is off on the printer
+        Assert.Equal("liveview", camera.Frame(null, "p/w", "X2D").State);
+    }
+
+    [Fact]
+    public void TheStreamIsPulledAsSoonAsThePrinterSaysItServesOne()
+    {
+        var hint = "disable";
+        var (camera, runs, _) = Make(Store(), cameraStream: _ => hint);
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        Assert.Empty(runs);
+        // the user turns LAN Mode Liveview on and the printer says so: the stream is pulled at once
+        hint = "rtsps://192.168.1.20:322/streaming/live/1";
+        camera.Tick();
+        camera.Frame(null, "p/w", "X2D");
+        Assert.Single(runs);
+    }
+
+    [Fact]
+    public void APrinterThatSaysNothingIsTriedBothWays()
+    {
+        // the A1 and P1 series say nothing about a stream: their camera is on port 6000
+        var (camera, runs, _) = Make(Store(), cameraStream: _ => null);
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        Assert.Single(runs);
+        Assert.Equal("starting", camera.Frame(null, "p/w", "X2D").State);
+    }
+
     private static async Task<byte[]?> WaitForPicture(BambuCamera camera)
     {
         for (var i = 0; i < 100; i++)
@@ -285,14 +348,19 @@ public sealed class BambuCameraTests : IDisposable
         private readonly TcpListener _listener = new(IPAddress.Loopback, BambuCamera.JpegPort);
         private readonly X509Certificate2 _cert = Certificate();
         private readonly byte[][] _pictures;
+        /// <summary>Whether the printer refuses the stream the way it does when it serves no camera on this port.</summary>
+        private readonly bool _refuse;
         private readonly CancellationTokenSource _stop = new();
         private byte[]? _login;
         /// <summary>What went wrong on the printer's side, if anything.</summary>
         public Exception? Error { get; private set; }
 
-        public FakePrinter(params byte[][] pictures)
+        public FakePrinter(params byte[][] pictures) : this(false, pictures) { }
+
+        public FakePrinter(bool refuse, params byte[][] pictures)
         {
             _pictures = pictures;
+            _refuse = refuse;
             _listener.Start();
             _ = Task.Run(ServeAsync);
         }
@@ -318,6 +386,13 @@ public sealed class BambuCameraTests : IDisposable
                 var login = new byte[BambuJpegStream.LoginSize];
                 if (!await ReadExact(ssl, login)) return;
                 lock (_pictures) _login = login;
+                if (_refuse)
+                {
+                    // the printer refuses: a 16-byte header with the status LVL_Local and the eight bytes that follow it
+                    await ssl.WriteAsync(Refusal());
+                    await ssl.FlushAsync(_stop.Token);
+                    return;
+                }
                 foreach (var picture in _pictures)
                 {
                     var header = new byte[BambuJpegStream.HeaderSize];
@@ -331,6 +406,17 @@ public sealed class BambuCameraTests : IDisposable
                 while (!_stop.IsCancellationRequested) await Task.Delay(100, _stop.Token);
             }
             catch (Exception ex) { Error = ex; }
+        }
+
+        /// <summary>The printer's refusal, as it sends it: the header with the status LVL_Local and eight bytes of payload.</summary>
+        private static byte[] Refusal()
+        {
+            var bytes = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0), 8);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), BambuJpegStream.Refused);
+            // the four bytes the printer puts there, as it puts them
+            bytes[12] = 0x74; bytes[13] = 0x61; bytes[14] = 0x74; bytes[15] = 0x65;
+            return bytes;
         }
 
         private static async Task<bool> ReadExact(Stream stream, byte[] buffer)

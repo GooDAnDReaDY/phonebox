@@ -47,20 +47,23 @@ public sealed class BambuCamera : IDisposable
     private readonly Launcher _launch;
     private readonly Func<long> _now;
     private readonly Func<string?> _findFfmpeg;
+    /// <summary>What the printer says about its camera stream: "disable" while it serves none, its address when it does.</summary>
+    private readonly Func<string?, string?>? _cameraStream;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Feed> _feeds = new(StringComparer.Ordinal);
     private readonly System.Threading.Timer _timer;
     private bool _disposed;
 
-    public BambuCamera(ConfigStore config, ILogger<BambuCamera> log) : this(config, log, null, null, null) { }
+    public BambuCamera(ConfigStore config, ILogger<BambuCamera> log, BambuMonitor monitor) : this(config, log, null, null, null, cameraStream: monitor.CameraStream) { }
 
-    internal BambuCamera(ConfigStore config, ILogger<BambuCamera> log, Launcher? launch, Func<long>? now, Func<string?>? findFfmpeg, bool timer = true)
+    internal BambuCamera(ConfigStore config, ILogger<BambuCamera> log, Launcher? launch, Func<long>? now, Func<string?>? findFfmpeg, bool timer = true, Func<string?, string?>? cameraStream = null)
     {
         _config = config;
         _log = log;
         _launch = launch ?? ((ffmpeg, args, onFrame) => FfmpegRun.Start(ffmpeg, args, onFrame));
         _now = now ?? (() => Environment.TickCount64);
         _findFfmpeg = findFfmpeg ?? (() => CameraFeeds.FindFfmpeg(_config.Get().Cameras.Ffmpeg));
+        _cameraStream = cameraStream;
         _timer = new System.Threading.Timer(_ => { try { Tick(); } catch (Exception ex) { _log.LogDebug("bambu camera: {Msg}", ex.Message); } }, null,
             timer ? 1000 : Timeout.Infinite, timer ? 1000 : Timeout.Infinite);
     }
@@ -84,6 +87,8 @@ public sealed class BambuCamera : IDisposable
         public long FrameAt, StartedAt, WantedUntil, RetryAt, Backoff;
         /// <summary>Counts the pictures, so a panel that already has the latest one isn't sent it again.</summary>
         public long FrameSeq;
+        /// <summary>What the printer said last about its camera stream, so a change can be noticed.</summary>
+        public string? Hint;
         /// <summary>Which start the running streams are: a stopped one's last buffered frame mustn't count for the next.</summary>
         public int Generation;
         public bool GotFrame;
@@ -185,16 +190,23 @@ public sealed class BambuCamera : IDisposable
                     feed.JpegState = jpeg is BambuJpegStream own && own.State != "" ? own.State : ClassifyJpeg(jpeg.LastError);
                     _log.LogInformation("bambu camera {Name}: the printer's own stream ended ({Detail})", feed.Printer.Name, jpeg.LastError ?? "");
                 }
+                // The printer says whether it serves a stream: it changed its mind (the user turned LAN Mode Liveview
+                // on or off), so the stream is tried again at once.
+                var hint = Hint(feed);
+                var changed = hint != feed.Hint;
+                feed.Hint = hint;
+                // the printer says it serves no stream: that is what the widget shows, not a printer out of reach
+                if (hint == "disable" && (feed.RtspState is "" or "unreachable")) feed.RtspState = "liveview";
                 var running = (feed.Rtsp is { HasEnded: false }) || (feed.Jpeg is { HasEnded: false });
                 var stale = feed.GotFrame && now - feed.FrameAt > StallMs;
-                if (running && !stale) { feed.State = StateOf(feed); continue; }
+                if (running && !stale && !changed) { feed.State = StateOf(feed); continue; }
                 // nothing came (or it came and stopped): both streams are closed and tried again after a wait
                 if (feed.Rtsp is not null) { stop.Add(feed.Rtsp); feed.Rtsp = null; }
                 if (feed.Jpeg is not null) { stop.Add(feed.Jpeg); feed.Jpeg = null; }
                 feed.Frame = null;
                 feed.GotFrame = false;
                 feed.Generation++;
-                feed.Backoff = Math.Min(MaxBackoffMs, feed.Backoff == 0 ? 2000 : feed.Backoff * 2);
+                feed.Backoff = changed ? 0 : Math.Min(MaxBackoffMs, feed.Backoff == 0 ? 2000 : feed.Backoff * 2);
                 feed.RetryAt = now + feed.Backoff;
                 feed.State = StateOf(feed);
             }
@@ -220,20 +232,33 @@ public sealed class BambuCamera : IDisposable
             feed.Jpeg = null;
             _log.LogWarning("bambu camera {Name}: cannot reach the printer's camera: {Msg}", feed.Printer.Name, ex.Message);
         }
-        var ffmpeg = _findFfmpeg();
-        if (ffmpeg is null) feed.NoFfmpeg = true;
+        // The printer says whether it serves a stream at all: "disable" means LAN Mode Liveview is off on it, so there
+        // is no RTSP stream to pull. The A1 and P1 series say nothing: their camera is on port 6000.
+        if (Hint(feed) == "disable")
+        {
+            feed.RtspState = "liveview";
+            feed.Rtsp = null;
+        }
         else
         {
-            try { feed.Rtsp = _launch(ffmpeg, Arguments(feed.Url, feed.Fps), jpeg => OnFrame(f, generation, "rtsp", jpeg)); }
-            catch (Exception ex)
+            var ffmpeg = _findFfmpeg();
+            if (ffmpeg is null) feed.NoFfmpeg = true;
+            else
             {
-                feed.RtspState = "no-ffmpeg";
-                feed.Rtsp = null;
-                _log.LogWarning("bambu camera {Name}: cannot start ffmpeg: {Msg}", feed.Printer.Name, ex.Message);
+                try { feed.Rtsp = _launch(ffmpeg, Arguments(feed.Url, feed.Fps), jpeg => OnFrame(f, generation, "rtsp", jpeg)); }
+                catch (Exception ex)
+                {
+                    feed.RtspState = "no-ffmpeg";
+                    feed.Rtsp = null;
+                    _log.LogWarning("bambu camera {Name}: cannot start ffmpeg: {Msg}", feed.Printer.Name, ex.Message);
+                }
             }
         }
         feed.State = StateOf(feed);
     }
+
+    /// <summary>What the printer says about its camera stream: "disable" while it serves none, its address when it does, null when it has not said yet.</summary>
+    private string? Hint(Feed feed) => _cameraStream?.Invoke(feed.Printer.Name);
 
     /// <summary>A picture from one of the streams: it is the newest one, and the other stream is closed.</summary>
     private void OnFrame(Feed feed, int generation, string which, byte[] jpeg)
@@ -353,6 +378,11 @@ internal sealed class BambuJpegStream : ICameraRun
     internal const int LoginSize = 80;
     /// <summary>The header in front of every picture.</summary>
     internal const int HeaderSize = 16;
+    /// <summary>
+    /// The status the printer answers with when it refuses the stream here (LVL_Local): it serves no camera on this
+    /// port. The X1, H2, P2S and X2D series serve their camera on port 322, so their port 6000 is something else.
+    /// </summary>
+    internal const uint Refused = 0x0003013f;
 
     private readonly BambuPrinter _printer;
     private readonly Action<byte[]> _onFrame;
@@ -392,13 +422,29 @@ internal sealed class BambuJpegStream : ICameraRun
             await ssl.FlushAsync(_stop.Token);
             var header = new byte[HeaderSize];
             var first = true;
+            var odd = 0;
             while (!_stop.IsCancellationRequested)
             {
                 if (!await ReadExactAsync(ssl, header, _stop.Token)) break;
                 var size = BinaryPrimitives.ReadUInt32LittleEndian(header);
-                if (size == 0 || size > 16 * 1024 * 1024) { _error = "the picture's size is not one"; break; }
+                var magic = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4));
+                if (magic == Refused)
+                {
+                    // the printer refuses this kind of stream here: it serves no camera on this port
+                    _error = "the printer serves no camera on this port";
+                    State = "no-picture";
+                    break;
+                }
+                if (size == 0 || size > 16 * 1024 * 1024) { _error = "the picture's size is not one"; State = "no-picture"; break; }
                 var picture = new byte[size];
                 if (!await ReadExactAsync(ssl, picture, _stop.Token)) break;
+                if (!IsJpeg(picture))
+                {
+                    // something else than a picture: the printer sends that now and then, but not only that
+                    if (++odd > 3) { _error = "the printer sends no pictures"; State = "no-picture"; break; }
+                    continue;
+                }
+                odd = 0;
                 // the printer's buffered picture first: it can be from long ago, so it is dropped
                 if (first) { first = false; continue; }
                 _onFrame(picture);
@@ -411,6 +457,9 @@ internal sealed class BambuJpegStream : ICameraRun
         catch (Exception ex) { _error = ex.Message; State = "no-picture"; }
         finally { _ended = true; }
     }
+
+    /// <summary>Whether these bytes are a JPEG picture: it opens with the mark every JPEG starts with.</summary>
+    internal static bool IsJpeg(byte[] picture) => picture.Length >= 4 && picture[0] == 0xFF && picture[1] == 0xD8;
 
     /// <summary>The login packet: 0x40, 0x3000, two zeros, then the user and the code, 32 bytes each, padded with zeros.</summary>
     internal static byte[] Login(string code)

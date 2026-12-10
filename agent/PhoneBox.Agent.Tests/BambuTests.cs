@@ -250,6 +250,30 @@ public sealed class BambuTests : IDisposable
     }
 
     [Fact]
+    public void ThePrinterSaysWhetherItServesACameraStream()
+    {
+        var r = new BambuReport();
+        // the X1, H2, P2S and X2D series say where their stream is, and "disable" while LAN Mode Liveview is off
+        r.Merge(Json("""{"print":{"ipcam":{"rtsp_url":"disable"}}}"""), 1000);
+        Assert.Equal("disable", r.RtspUrl);
+        r.Merge(Json("""{"print":{"ipcam":{"rtsp_url":"rtsps://192.168.1.20:322/streaming/live/1"}}}"""), 2000);
+        Assert.Equal("rtsps://192.168.1.20:322/streaming/live/1", r.RtspUrl);
+    }
+
+    [Fact]
+    public void APrinterThatSaysNothingAboutAStreamHasNone()
+    {
+        // the A1 and P1 series serve their camera on port 6000 and say nothing about a stream
+        var r = new BambuReport();
+        r.Merge(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "bambu-a1.json")), 1000);
+        Assert.Null(r.RtspUrl);
+        // the X2D says where its stream is
+        var x = new BambuReport();
+        x.Merge(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "bambu-x2d.json")), 1000);
+        Assert.NotNull(x.RtspUrl);
+    }
+
+    [Fact]
     public void TheH2TemperaturesAreUnpacked()
     {
         var r = new BambuReport();

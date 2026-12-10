@@ -39,6 +39,8 @@ internal sealed class BambuReport(bool chamberSensor = false)
     private readonly bool _chamberSensor = chamberSensor;
     private readonly Lock _lock = new();
     private string? _status, _file;
+    /// <summary>What the printer says about its camera stream: "disable" while it serves none, its address when it does.</summary>
+    private string? _rtspUrl;
     private int? _percent, _layer, _layers;
     private double? _remaining; // minutes: whole as the printer sends them, with a fraction once a pause took off the time printed
     private long? _remainingAt, _error;
@@ -84,6 +86,10 @@ internal sealed class BambuReport(bool chamberSensor = false)
                 if (_chamberSensor) _chamber = Num(p, "chamber_temper") ?? _chamber;
                 // the H2 series reports its temperatures under "device", each as one number: the target in the high 16 bits
                 if (p.TryGetProperty("device", out var device) && device.ValueKind == JsonValueKind.Object) MergeDevice(device);
+                // The printer says whether it serves a camera stream at all: the X1, H2, P2S and X2D series report the
+                // stream's address ("disable" while LAN Mode Liveview is off on the printer), the A1 and P1 series say
+                // nothing at all, as their camera is on port 6000.
+                if (p.TryGetProperty("ipcam", out var ipcam) && ipcam.ValueKind == JsonValueKind.Object && Text(ipcam, "rtsp_url", 200) is { } rtsp) _rtspUrl = rtsp;
             }
         }
     }
@@ -108,6 +114,12 @@ internal sealed class BambuReport(bool chamberSensor = false)
     }
 
     private static (double Current, double Target) Unpack(long packed) => (packed & 0xFFFF, (packed >> 16) & 0xFFFF);
+
+    /// <summary>
+    /// What the printer says about its camera stream: "disable" while it serves none, its address when it does, and
+    /// null when it says nothing - the A1 and P1 series, whose camera is on port 6000.
+    /// </summary>
+    public string? RtspUrl { get { lock (_lock) return _rtspUrl; } }
 
     public BambuJob? Job()
     {
@@ -194,6 +206,20 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
             var at = Interlocked.Read(ref link.LastMessage);
             return new BambuPrinterStatus(p.Name!, link.State, link.ErrorKind, at > 0 ? at : null, link.Report.Job());
         }).ToList();
+    }
+
+    /// <summary>
+    /// What a printer says about its camera stream: "disable" while it serves none, its address when it does, and null
+    /// when it has not said yet (or says nothing, as the A1 and P1 series do: their camera is on port 6000).
+    /// </summary>
+    public string? CameraStream(string? printerName)
+    {
+        var cfg = config.Get().Bambu;
+        if (!cfg.Enabled) return null;
+        var p = cfg.Printers.FirstOrDefault(x => string.Equals(x.Name, printerName, StringComparison.OrdinalIgnoreCase));
+        if (p?.Serial is null) return null;
+        var link = _links.GetValueOrDefault(p.Serial);
+        return link?.Report.RtspUrl;
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

@@ -105,6 +105,12 @@ Two things have to be in place:
   ffmpeg. It looks in PATH; the path can also be set in **Settings › General › Cameras**, the same field the IP cameras
   use.
 
+The agent does not guess what a printer serves: the printer says so itself in its report. The X1, H2, P2S and X2D
+series report the address of their stream, and "disable" while LAN Mode Liveview is off - the widget then says that the
+camera is off on the printer, and the stream is pulled again as soon as the printer reports one. The A1 and P1 series
+say nothing about a stream, as their camera is on port 6000; on the other series that port answers with a refusal,
+which the agent takes as "no camera here" and not as a picture.
+
 The agent pulls the stream from the printer itself, over the local network (port 322 or 6000, TLS), with the LAN
 access code from the settings, and sends the phone the pictures. The address and the code stay on the computer, and
 nothing of the stream goes to Bambu's cloud. The printer's certificate is its own (self-signed), so these streams are not
