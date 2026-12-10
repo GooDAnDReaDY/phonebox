@@ -177,6 +177,7 @@ AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
+builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
@@ -934,6 +935,18 @@ app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>
     Results.Json(new { enabled = cfg.Get().Bambu.Enabled, printers = bambu.Snapshot() }));
 app.MapPost("/api/bambu/test", async (BambuPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await BambuMonitor.TestAsync(BambuConfig.ForTest(body, cfg.Get().Bambu), ct)));
+// A printer's camera: the latest picture ffmpeg pulls from the printer's own stream on the local network, for the Bambu
+// printer widget with its camera option on. Pulling a camera starts with these requests and stops a few seconds after the
+// last one; without a fresh picture the answer is a state, never an older picture. The address and the access code stay on
+// this computer.
+app.MapGet("/api/bambu/camera", (string? widget, string? printer, string? fresh, HttpRequest req, HttpResponse res, BambuCamera cameras) =>
+{
+    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, printer, fresh is "true" or "1");
+    res.Headers.CacheControl = "no-store";
+    res.Headers["X-Content-Type-Options"] = "nosniff";
+    if (status == 204) return Results.NoContent();
+    return jpeg is null ? Results.Json(new { state }, statusCode: status) : Results.Bytes(jpeg, "image/jpeg");
+});
 // OctoPrint printers: each printer's name, the connection's state and its last state, for the OctoPrint printer widget
 // (never the address or the API key). The test, which asks the address typed in Settings, stays local.
 app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>

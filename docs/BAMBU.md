@@ -85,7 +85,31 @@ printer; Bambu Studio, Bambu Handy and other tools use their own.
 | Idle | The temperatures only |
 | Not connected | What went wrong: the address cannot be reached, the access code was refused, the certificate changed, or something is missing in the settings |
 
-The widget's **Show the file name** and **Show the temperatures** options turn those lines off.
+The widget's **Show the file name** and **Show the temperatures** options turn those lines off. Its **Camera**
+option adds the printer's camera: **No camera** (the default), **A picture now and then** (a fresh picture every ten
+seconds) or **Live pictures** (a few pictures a second).
+
+## The camera
+
+The widget's **Camera** option shows the printer's camera next to its progress. It works with the printers that serve a
+camera stream over the local network: the **X1, X1C, X1E, H2, P2S and X2D** series. The A1 and P1 series have a camera
+too, but they serve it in their own way, which this widget does not read.
+
+Two things have to be in place:
+
+- On the printer, turn on **LAN Mode Liveview** (**Settings › Network**, or **Settings › LAN-only** on an H2). Without it
+  the printer serves no stream, and the widget says that it is off.
+- On the computer, **ffmpeg** has to be there: the agent runs it to pull the stream and turn it into pictures. It looks in
+  PATH; the path can also be set in **Settings › General › Cameras**, the same field the IP cameras use.
+
+The agent pulls the stream from the printer itself, over the local network (port 322, TLS), with the LAN access code from
+the settings, and sends the phone the pictures. The address and the code stay on the computer, and nothing of the stream
+goes to Bambu's cloud. The printer's certificate is its own (self-signed), so this stream is not checked against it; the
+MQTT connection to the same printer is pinned to the certificate that was read in **Settings › General › Bambu Lab
+printers**.
+
+The stream is pulled only while the widget is on an enabled page and its **Camera** option is on; a few seconds after the
+last request it is closed, so the printer is not busy with it when nobody looks.
 
 ## The status
 

@@ -16,6 +16,8 @@ function pbBambuMerge(prev, extra) {
 window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
+      "w.bambu.cameraAuth": "The printer refused the access code for the camera. Check it on the printer's screen.",
+      "w.bambu.cameraLiveview": "The printer's camera is off. Turn on LAN Mode Liveview on the printer (Settings › Network).",
       "s.bambu.title": "Bambu Lab printers",
       "s.bambu.enable": "Connect to Bambu Lab printers (for the Bambu Lab printer widget)",
       "s.bambu.hint": "The agent reads each printer's reports over your local network. It never starts, stops or changes a print, and nothing goes to Bambu's cloud. Enter the IP address, the serial number and the LAN access code from the printer's screen, then press Test to pin the printer's certificate. The access code never reaches the phone. See docs/BAMBU.md.",
@@ -60,6 +62,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "tr": {
     "strings": {
+      "w.bambu.cameraAuth": "Yazıcı kamera için erişim kodunu reddetti. Yazıcının ekranından kontrol edin.",
+      "w.bambu.cameraLiveview": "Yazıcının kamerası kapalı. Yazıcıda LAN Modu Canlı Görüntü'yu açın (Ayarlar › Ağ).",
       "s.bambu.title": "Bambu Lab yazıcıları",
       "s.bambu.enable": "Bambu Lab yazıcılarına bağlan (Bambu Lab yazıcı widget'ı için)",
       "s.bambu.hint": "Ajan her yazıcının raporlarını yerel ağınız üzerinden okur. Hiçbir baskıyı başlatmaz, durdurmaz veya değiştirmez; Bambu bulutuna hiçbir şey gitmez. Yazıcının ekranındaki IP adresini, seri numarasını ve LAN erişim kodunu girin, ardından yazıcının sertifikasını sabitlemek için Test'e basın. Erişim kodu telefona asla gitmez. Bkz. docs/BAMBU.md.",
@@ -102,6 +106,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Bağlantı kurulamadı. Yeni yazılımlarda yazıcıda LAN Only modunu ve Developer Mode'u açın."
     },
     "catalog": {
+      "Camera": "Kamera",
+      "No camera": "Kamera yok",
+      "A picture now and then": "Ara sıra bir görüntü",
+      "Live pictures": "Canlı görüntüler",
       "Bambu Lab printer": "Bambu Lab yazıcısı",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Ağınızdaki Bambu Lab yazıcıları: ilerleme, kalan süre ve bitiş saati, katman ve sıcaklıklar. Yazıcıları Ayarlar › Genel › Bambu Lab yazıcıları bölümünden ekleyin (bkz. docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Yazıcı adı (boş = tüm yazıcılar)",
@@ -111,6 +119,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "de": {
     "strings": {
+      "w.bambu.cameraAuth": "Der Drucker hat den Zugangscode für die Kamera abgelehnt. Prüfe ihn auf dem Bildschirm des Druckers.",
+      "w.bambu.cameraLiveview": "Die Kamera des Druckers ist aus. Schalte am Drucker den LAN-Modus-Livebild ein (Einstellungen › Netzwerk).",
       "s.bambu.title": "Bambu-Lab-Drucker",
       "s.bambu.enable": "Mit Bambu-Lab-Druckern verbinden (für das Bambu-Lab-Drucker-Widget)",
       "s.bambu.hint": "Der Agent liest die Berichte jedes Druckers über dein lokales Netzwerk. Er startet, stoppt oder ändert nie einen Druck, und nichts geht an Bambus Cloud. Gib die IP-Adresse, die Seriennummer und den LAN-Zugangscode vom Display des Druckers ein und drücke dann Test, um das Zertifikat des Druckers festzulegen. Der Zugangscode erreicht nie das Telefon. Siehe docs/BAMBU.md.",
@@ -153,6 +163,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Die Verbindung ist fehlgeschlagen. Schalte bei neuerer Firmware den LAN-Only-Modus und den Developer Mode ein."
     },
     "catalog": {
+      "Camera": "Kamera",
+      "No camera": "Keine Kamera",
+      "A picture now and then": "Ab und zu ein Bild",
+      "Live pictures": "Live-Bilder",
       "Bambu Lab printer": "Bambu-Lab-Drucker",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Bambu-Lab-Drucker in deinem Netzwerk: Fortschritt, Restzeit und Fertigstellungszeit, Schicht und Temperaturen. Richte sie unter Einstellungen › Allgemein › Bambu-Lab-Drucker ein (siehe docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Druckername (leer = alle Drucker)",
@@ -162,6 +176,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
+      "w.bambu.cameraAuth": "L'imprimante a refusé le code d'accès de la caméra. Vérifiez-le sur l'écran de l'imprimante.",
+      "w.bambu.cameraLiveview": "La caméra de l'imprimante est désactivée. Activez le mode LAN Liveview sur l'imprimante (Paramètres › Réseau).",
       "s.bambu.title": "Imprimantes Bambu Lab",
       "s.bambu.enable": "Se connecter aux imprimantes Bambu Lab (pour le widget Imprimante Bambu Lab)",
       "s.bambu.hint": "L’agent lit les rapports de chaque imprimante sur votre réseau local. Il ne lance, n’arrête ni ne modifie jamais une impression, et rien ne part vers le cloud de Bambu. Saisissez l’adresse IP, le numéro de série et le code d’accès LAN affichés sur l’écran de l’imprimante, puis appuyez sur Tester pour épingler son certificat. Le code d’accès n’atteint jamais le téléphone. Voir docs/BAMBU.md.",
@@ -204,6 +220,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "La connexion a échoué. Avec un firmware récent, activez le mode LAN uniquement et le mode développeur."
     },
     "catalog": {
+      "Camera": "Caméra",
+      "No camera": "Pas de caméra",
+      "A picture now and then": "Une image de temps en temps",
+      "Live pictures": "Images en direct",
       "Bambu Lab printer": "Imprimante Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Les imprimantes Bambu Lab de votre réseau : progression, temps restant et heure de fin, couche et températures. Configurez-les dans Paramètres › Général › Imprimantes Bambu Lab (voir docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nom de l’imprimante (vide = toutes)",
@@ -213,6 +233,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "es": {
     "strings": {
+      "w.bambu.cameraAuth": "La impresora rechazó el código de acceso de la cámara. Compruébalo en la pantalla de la impresora.",
+      "w.bambu.cameraLiveview": "La cámara de la impresora está apagada. Activa el modo LAN Liveview en la impresora (Ajustes › Red).",
       "s.bambu.title": "Impresoras Bambu Lab",
       "s.bambu.enable": "Conectar con impresoras Bambu Lab (para el widget Impresora Bambu Lab)",
       "s.bambu.hint": "El agente lee los informes de cada impresora a través de tu red local. Nunca inicia, detiene ni cambia una impresión, y nada va a la nube de Bambu. Introduce la dirección IP, el número de serie y el código de acceso LAN de la pantalla de la impresora y pulsa Probar para fijar su certificado. El código de acceso nunca llega al teléfono. Consulta docs/BAMBU.md.",
@@ -255,6 +277,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "La conexión falló. Con un firmware reciente, activa el modo Solo LAN y el modo desarrollador."
     },
     "catalog": {
+      "Camera": "Cámara",
+      "No camera": "Sin cámara",
+      "A picture now and then": "Una imagen de vez en cuando",
+      "Live pictures": "Imágenes en directo",
       "Bambu Lab printer": "Impresora Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Las impresoras Bambu Lab de tu red: progreso, tiempo restante y hora de fin, capa y temperaturas. Configúralas en Ajustes › General › Impresoras Bambu Lab (consulta docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nombre de la impresora (vacío = todas)",
@@ -264,6 +290,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "it": {
     "strings": {
+      "w.bambu.cameraAuth": "La stampante ha rifiutato il codice di accesso della telecamera. Controllalo sullo schermo della stampante.",
+      "w.bambu.cameraLiveview": "La telecamera della stampante è spenta. Attiva la modalità LAN Liveview sulla stampante (Impostazioni › Rete).",
       "s.bambu.title": "Stampanti Bambu Lab",
       "s.bambu.enable": "Collegati alle stampanti Bambu Lab (per il widget Stampante Bambu Lab)",
       "s.bambu.hint": "L’agente legge i rapporti di ogni stampante attraverso la rete locale. Non avvia, ferma né modifica mai una stampa, e niente va al cloud di Bambu. Inserisci l’indirizzo IP, il numero di serie e il codice di accesso LAN mostrati sullo schermo della stampante, poi premi Prova per fissarne il certificato. Il codice di accesso non arriva mai al telefono. Vedi docs/BAMBU.md.",
@@ -306,6 +334,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Connessione non riuscita. Con un firmware recente, attiva la modalità Solo LAN e la modalità sviluppatore."
     },
     "catalog": {
+      "Camera": "Telecamera",
+      "No camera": "Nessuna telecamera",
+      "A picture now and then": "Un'immagine ogni tanto",
+      "Live pictures": "Immagini in diretta",
       "Bambu Lab printer": "Stampante Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Le stampanti Bambu Lab della tua rete: avanzamento, tempo rimanente e ora di fine, strato e temperature. Configurale in Impostazioni › Generali › Stampanti Bambu Lab (vedi docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nome della stampante (vuoto = tutte)",
@@ -315,6 +347,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "pt": {
     "strings": {
+      "w.bambu.cameraAuth": "A impressora recusou o código de acesso da câmara. Verifique-o no ecrã da impressora.",
+      "w.bambu.cameraLiveview": "A câmara da impressora está desligada. Ative o modo LAN Liveview na impressora (Definições › Rede).",
       "s.bambu.title": "Impressoras Bambu Lab",
       "s.bambu.enable": "Ligar às impressoras Bambu Lab (para o widget Impressora Bambu Lab)",
       "s.bambu.hint": "O agente lê os relatórios de cada impressora através da sua rede local. Nunca inicia, para nem altera uma impressão, e nada vai para a nuvem da Bambu. Introduza o endereço IP, o número de série e o código de acesso LAN do ecrã da impressora e prima Testar para fixar o certificado dela. O código de acesso nunca chega ao telemóvel. Veja docs/BAMBU.md.",
@@ -357,6 +391,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "A ligação falhou. Com firmware recente, ative o modo Apenas LAN e o modo de programador."
     },
     "catalog": {
+      "Camera": "Câmara",
+      "No camera": "Sem câmara",
+      "A picture now and then": "Uma imagem de vez em quando",
+      "Live pictures": "Imagens ao vivo",
       "Bambu Lab printer": "Impressora Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "As impressoras Bambu Lab da sua rede: progresso, tempo restante e hora de fim, camada e temperaturas. Configure-as em Definições › Geral › Impressoras Bambu Lab (veja docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nome da impressora (vazio = todas)",
@@ -366,6 +404,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "pt-BR": {
     "strings": {
+      "w.bambu.cameraAuth": "A impressora recusou o código de acesso da câmera. Verifique-o na tela da impressora.",
+      "w.bambu.cameraLiveview": "A câmera da impressora está desligada. Ative o modo LAN Liveview na impressora (Configurações › Rede).",
       "s.bambu.title": "Impressoras Bambu Lab",
       "s.bambu.enable": "Conectar às impressoras Bambu Lab (para o widget Impressora Bambu Lab)",
       "s.bambu.hint": "O agente lê os relatórios de cada impressora pela sua rede local. Ele nunca inicia, para nem altera uma impressão, e nada vai para a nuvem da Bambu. Digite o endereço IP, o número de série e o código de acesso LAN da tela da impressora e toque em Testar para fixar o certificado dela. O código de acesso nunca chega ao celular. Veja docs/BAMBU.md.",
@@ -408,6 +448,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "A conexão falhou. Em firmware recente, ative o modo Somente LAN e o modo desenvolvedor."
     },
     "catalog": {
+      "Camera": "Câmera",
+      "No camera": "Sem câmera",
+      "A picture now and then": "Uma imagem de vez em quando",
+      "Live pictures": "Imagens ao vivo",
       "Bambu Lab printer": "Impressora Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "As impressoras Bambu Lab da sua rede: progresso, tempo restante e horário de término, camada e temperaturas. Configure-as em Configurações › Geral › Impressoras Bambu Lab (veja docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nome da impressora (vazio = todas)",
@@ -417,6 +461,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "ro": {
     "strings": {
+      "w.bambu.cameraAuth": "Imprimanta a refuzat codul de acces pentru cameră. Verifică-l pe ecranul imprimantei.",
+      "w.bambu.cameraLiveview": "Camera imprimantei este oprită. Activează modul LAN Liveview pe imprimantă (Setări › Rețea).",
       "s.bambu.title": "Imprimante Bambu Lab",
       "s.bambu.enable": "Conectează-te la imprimantele Bambu Lab (pentru widgetul Imprimantă Bambu Lab)",
       "s.bambu.hint": "Agentul citește rapoartele fiecărei imprimante prin rețeaua locală. Nu pornește, nu oprește și nu modifică niciodată o tipărire, iar nimic nu ajunge în cloudul Bambu. Introduceți adresa IP, numărul de serie și codul de acces LAN de pe ecranul imprimantei, apoi apăsați Testează pentru a fixa certificatul imprimantei. Codul de acces nu ajunge niciodată pe telefon. Vedeți docs/BAMBU.md.",
@@ -459,6 +505,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Conexiunea a eșuat. Pe un firmware mai nou, activați modul Doar LAN și modul dezvoltator."
     },
     "catalog": {
+      "Camera": "Cameră",
+      "No camera": "Fără cameră",
+      "A picture now and then": "O imagine din când în când",
+      "Live pictures": "Imagini live",
       "Bambu Lab printer": "Imprimantă Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Imprimantele Bambu Lab din rețea: progresul, timpul rămas și ora de final, stratul și temperaturile. Configurați-le în Setări › General › Imprimante Bambu Lab (vedeți docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Numele imprimantei (gol = toate)",
@@ -468,6 +518,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "nl": {
     "strings": {
+      "w.bambu.cameraAuth": "De printer weigerde de toegangscode voor de camera. Controleer hem op het scherm van de printer.",
+      "w.bambu.cameraLiveview": "De camera van de printer staat uit. Zet LAN-modus Liveview aan op de printer (Instellingen › Netwerk).",
       "s.bambu.title": "Bambu Lab-printers",
       "s.bambu.enable": "Verbinden met Bambu Lab-printers (voor de widget Bambu Lab-printer)",
       "s.bambu.hint": "De agent leest de rapporten van elke printer via je lokale netwerk. Hij start, stopt of wijzigt nooit een print en er gaat niets naar de cloud van Bambu. Vul het IP-adres, het serienummer en de LAN-toegangscode van het scherm van de printer in en druk op Testen om het certificaat van de printer vast te zetten. De toegangscode komt nooit op de telefoon. Zie docs/BAMBU.md.",
@@ -510,6 +562,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "De verbinding is mislukt. Zet bij nieuwere firmware de modus Alleen LAN en de ontwikkelaarsmodus aan."
     },
     "catalog": {
+      "Camera": "Camera",
+      "No camera": "Geen camera",
+      "A picture now and then": "Af en toe een beeld",
+      "Live pictures": "Livebeelden",
       "Bambu Lab printer": "Bambu Lab-printer",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Bambu Lab-printers in je netwerk: voortgang, resterende tijd en eindtijd, laag en temperaturen. Stel ze in via Instellingen › Algemeen › Bambu Lab-printers (zie docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Printernaam (leeg = alle printers)",
@@ -519,6 +575,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "pl": {
     "strings": {
+      "w.bambu.cameraAuth": "Drukarka odrzuciła kod dostępu do kamery. Sprawdź go na ekranie drukarki.",
+      "w.bambu.cameraLiveview": "Kamera drukarki jest wyłączona. Włącz na drukarce tryb LAN Liveview (Ustawienia › Sieć).",
       "s.bambu.title": "Drukarki Bambu Lab",
       "s.bambu.enable": "Połącz z drukarkami Bambu Lab (dla widżetu Drukarka Bambu Lab)",
       "s.bambu.hint": "Agent odczytuje raporty każdej drukarki przez sieć lokalną. Nigdy nie uruchamia, nie zatrzymuje ani nie zmienia wydruku, a nic nie trafia do chmury Bambu. Wpisz adres IP, numer seryjny i kod dostępu LAN z ekranu drukarki, a potem naciśnij Testuj, aby przypiąć jej certyfikat. Kod dostępu nigdy nie trafia na telefon. Zobacz docs/BAMBU.md.",
@@ -561,6 +619,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Połączenie nie powiodło się. W nowszym oprogramowaniu włącz tryb Tylko LAN i tryb dewelopera."
     },
     "catalog": {
+      "Camera": "Kamera",
+      "No camera": "Bez kamery",
+      "A picture now and then": "Od czasu do czasu obrazek",
+      "Live pictures": "Obraz na żywo",
       "Bambu Lab printer": "Drukarka Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Drukarki Bambu Lab w Twojej sieci: postęp, pozostały czas i godzina zakończenia, warstwa i temperatury. Skonfiguruj je w Ustawienia › Ogólne › Drukarki Bambu Lab (zobacz docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nazwa drukarki (puste = wszystkie)",
@@ -570,6 +632,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "ru": {
     "strings": {
+      "w.bambu.cameraAuth": "Принтер отклонил код доступа для камеры. Проверьте его на экране принтера.",
+      "w.bambu.cameraLiveview": "Камера принтера выключена. Включите на принтере режим LAN Liveview (Настройки › Сеть).",
       "s.bambu.title": "Принтеры Bambu Lab",
       "s.bambu.enable": "Подключаться к принтерам Bambu Lab (для виджета «Принтер Bambu Lab»)",
       "s.bambu.hint": "Агент читает отчёты каждого принтера по локальной сети. Он никогда не запускает, не останавливает и не меняет печать, и ничего не уходит в облако Bambu. Введите IP-адрес, серийный номер и код доступа LAN с экрана принтера, затем нажмите «Проверить», чтобы закрепить сертификат принтера. Код доступа никогда не попадает на телефон. См. docs/BAMBU.md.",
@@ -612,6 +676,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Не удалось подключиться. В новых прошивках включите режим «Только LAN» и режим разработчика."
     },
     "catalog": {
+      "Camera": "Камера",
+      "No camera": "Без камеры",
+      "A picture now and then": "Картинка время от времени",
+      "Live pictures": "Картинки в реальном времени",
       "Bambu Lab printer": "Принтер Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Принтеры Bambu Lab в вашей сети: ход печати, оставшееся время и время окончания, слой и температуры. Настройте их в разделе Настройки › Общие › Принтеры Bambu Lab (см. docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Название принтера (пусто = все принтеры)",
@@ -621,6 +689,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "el": {
     "strings": {
+      "w.bambu.cameraAuth": "Ο εκτυπωτής απέρριψε τον κωδικό πρόσβασης για την κάμερα. Ελέγξτε τον στην οθόνη του εκτυπωτή.",
+      "w.bambu.cameraLiveview": "Η κάμερα του εκτυπωτή είναι απενεργοποιημένη. Ενεργοποιήστε το LAN Mode Liveview στον εκτυπωτή (Ρυθμίσεις › Δίκτυο).",
       "s.bambu.title": "Εκτυπωτές Bambu Lab",
       "s.bambu.enable": "Σύνδεση με εκτυπωτές Bambu Lab (για το widget Εκτυπωτής Bambu Lab)",
       "s.bambu.hint": "Ο agent διαβάζει τις αναφορές κάθε εκτυπωτή μέσω του τοπικού δικτύου σας. Δεν ξεκινά, δεν σταματά και δεν αλλάζει ποτέ μια εκτύπωση, και τίποτα δεν πηγαίνει στο cloud της Bambu. Εισαγάγετε τη διεύθυνση IP, τον σειριακό αριθμό και τον κωδικό πρόσβασης LAN από την οθόνη του εκτυπωτή και πατήστε Δοκιμή για να καρφιτσώσετε το πιστοποιητικό του. Ο κωδικός πρόσβασης δεν φτάνει ποτέ στο τηλέφωνο. Δείτε docs/BAMBU.md.",
@@ -663,6 +733,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Η σύνδεση απέτυχε. Σε νεότερο υλικολογισμικό, ενεργοποιήστε τη λειτουργία Μόνο LAN και τη λειτουργία προγραμματιστή."
     },
     "catalog": {
+      "Camera": "Κάμερα",
+      "No camera": "Χωρίς κάμερα",
+      "A picture now and then": "Μια εικόνα πού και πού",
+      "Live pictures": "Ζωντανές εικόνες",
       "Bambu Lab printer": "Εκτυπωτής Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Οι εκτυπωτές Bambu Lab του δικτύου σας: πρόοδος, χρόνος που απομένει και ώρα ολοκλήρωσης, στρώση και θερμοκρασίες. Ρυθμίστε τους στις Ρυθμίσεις › Γενικά › Εκτυπωτές Bambu Lab (δείτε docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Όνομα εκτυπωτή (κενό = όλοι)",
@@ -672,6 +746,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "vi": {
     "strings": {
+      "w.bambu.cameraAuth": "Máy in từ chối mã truy cập của camera. Hãy kiểm tra mã trên màn hình máy in.",
+      "w.bambu.cameraLiveview": "Camera máy in đang tắt. Bật LAN Mode Liveview trên máy in (Cài đặt › Mạng).",
       "s.bambu.title": "Máy in Bambu Lab",
       "s.bambu.enable": "Kết nối với máy in Bambu Lab (cho tiện ích Máy in Bambu Lab)",
       "s.bambu.hint": "Agent đọc báo cáo của từng máy in qua mạng cục bộ. Nó không bao giờ bắt đầu, dừng hay thay đổi một bản in, và không có gì được gửi lên đám mây của Bambu. Nhập địa chỉ IP, số sê-ri và mã truy cập LAN trên màn hình máy in, rồi nhấn Kiểm tra để ghim chứng chỉ của máy in. Mã truy cập không bao giờ đến điện thoại. Xem docs/BAMBU.md.",
@@ -714,6 +790,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Kết nối thất bại. Với phần mềm mới, hãy bật chế độ Chỉ LAN và chế độ nhà phát triển."
     },
     "catalog": {
+      "Camera": "Camera",
+      "No camera": "Không có camera",
+      "A picture now and then": "Ảnh chụp thỉnh thoảng",
+      "Live pictures": "Hình trực tiếp",
       "Bambu Lab printer": "Máy in Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Các máy in Bambu Lab trong mạng của bạn: tiến độ, thời gian còn lại và giờ xong, lớp và nhiệt độ. Thiết lập trong Cài đặt › Chung › Máy in Bambu Lab (xem docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Tên máy in (để trống = tất cả)",
@@ -723,6 +803,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "zh": {
     "strings": {
+      "w.bambu.cameraAuth": "打印机拒绝了摄像头的访问码。请在打印机屏幕上检查。",
+      "w.bambu.cameraLiveview": "打印机的摄像头已关闭。请在打印机上开启“LAN 模式实时画面”（设置 › 网络）。",
       "s.bambu.title": "Bambu Lab 打印机",
       "s.bambu.enable": "连接 Bambu Lab 打印机（用于 Bambu Lab 打印机小组件）",
       "s.bambu.hint": "代理通过本地网络读取每台打印机的报告。它从不启动、停止或更改打印，也不会向 Bambu 云发送任何内容。输入打印机屏幕上的 IP 地址、序列号和局域网访问码，然后按“测试”固定打印机的证书。访问码永远不会发送到手机。参见 docs/BAMBU.md。",
@@ -765,6 +847,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "连接失败。较新的固件需要在打印机上开启“仅局域网”模式和开发者模式。"
     },
     "catalog": {
+      "Camera": "摄像头",
+      "No camera": "不显示摄像头",
+      "A picture now and then": "偶尔显示一张画面",
+      "Live pictures": "实时画面",
       "Bambu Lab printer": "Bambu Lab 打印机",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "网络中的 Bambu Lab 打印机：进度、剩余时间和完成时间、层数和温度。在 设置 › 常规 › Bambu Lab 打印机 中设置（参见 docs/BAMBU.md）。",
       "Printer name (empty = all printers)": "打印机名称（留空 = 全部打印机）",
@@ -774,6 +860,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "ja": {
     "strings": {
+      "w.bambu.cameraAuth": "プリンターがカメラのアクセスコードを拒否しました。プリンターの画面で確認してください。",
+      "w.bambu.cameraLiveview": "プリンターのカメラがオフです。プリンターで「LAN モードライブビュー」を有効にしてください（設定 › ネットワーク）。",
       "s.bambu.title": "Bambu Lab プリンター",
       "s.bambu.enable": "Bambu Lab プリンターに接続（Bambu Lab プリンター ウィジェット用）",
       "s.bambu.hint": "エージェントはローカルネットワーク経由で各プリンターのレポートを読み取ります。印刷を開始・停止・変更することはなく、Bambu のクラウドには何も送りません。プリンターの画面に表示される IP アドレス、シリアル番号、LAN アクセスコードを入力し、「テスト」を押してプリンターの証明書を固定してください。アクセスコードがスマホに届くことはありません。docs/BAMBU.md を参照してください。",
@@ -816,6 +904,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "接続に失敗しました。新しいファームウェアでは、プリンターで LAN のみモードと開発者モードをオンにしてください。"
     },
     "catalog": {
+      "Camera": "カメラ",
+      "No camera": "カメラなし",
+      "A picture now and then": "時々画像を表示",
+      "Live pictures": "ライブ映像",
       "Bambu Lab printer": "Bambu Lab プリンター",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "ネットワーク上の Bambu Lab プリンター：進捗、残り時間と完了時刻、レイヤー、温度。設定 › 一般 › Bambu Lab プリンター で設定します（docs/BAMBU.md を参照）。",
       "Printer name (empty = all printers)": "プリンター名（空欄 = すべて）",
@@ -825,6 +917,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
+      "w.bambu.cameraAuth": "프린터가 카메라 액세스 코드를 거부했습니다. 프린터 화면에서 확인하세요.",
+      "w.bambu.cameraLiveview": "프린터 카메라가 꺼져 있습니다. 프린터에서 LAN 모드 Liveview를 켜세요(설정 › 네트워크).",
       "s.bambu.title": "Bambu Lab 프린터",
       "s.bambu.enable": "Bambu Lab 프린터에 연결 (Bambu Lab 프린터 위젯용)",
       "s.bambu.hint": "에이전트는 로컬 네트워크를 통해 각 프린터의 보고를 읽습니다. 인쇄를 시작하거나 멈추거나 바꾸지 않으며, Bambu 클라우드로는 아무것도 보내지 않습니다. 프린터 화면의 IP 주소, 일련번호, LAN 액세스 코드를 입력한 다음 테스트를 눌러 프린터의 인증서를 고정하세요. 액세스 코드는 휴대폰으로 절대 전송되지 않습니다. docs/BAMBU.md를 참고하세요.",
@@ -867,6 +961,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "연결에 실패했습니다. 최신 펌웨어에서는 프린터에서 LAN 전용 모드와 개발자 모드를 켜세요."
     },
     "catalog": {
+      "Camera": "카메라",
+      "No camera": "카메라 없음",
+      "A picture now and then": "가끔 이미지 표시",
+      "Live pictures": "실시간 이미지",
       "Bambu Lab printer": "Bambu Lab 프린터",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "네트워크의 Bambu Lab 프린터: 진행률, 남은 시간과 완료 시각, 레이어, 온도. 설정 › 일반 › Bambu Lab 프린터에서 설정하세요 (docs/BAMBU.md 참고).",
       "Printer name (empty = all printers)": "프린터 이름 (비우면 모든 프린터)",
@@ -876,6 +974,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "id": {
     "strings": {
+      "w.bambu.cameraAuth": "Printer menolak kode akses kamera. Periksa di layar printer.",
+      "w.bambu.cameraLiveview": "Kamera printer mati. Aktifkan LAN Mode Liveview di printer (Setelan › Jaringan).",
       "s.bambu.title": "Printer Bambu Lab",
       "s.bambu.enable": "Hubungkan ke printer Bambu Lab (untuk widget Printer Bambu Lab)",
       "s.bambu.hint": "Agen membaca laporan setiap printer melalui jaringan lokal Anda. Agen tidak pernah memulai, menghentikan, atau mengubah cetakan, dan tidak ada yang dikirim ke cloud Bambu. Masukkan alamat IP, nomor seri, dan kode akses LAN dari layar printer, lalu tekan Uji untuk menyematkan sertifikat printer. Kode akses tidak pernah sampai ke ponsel. Lihat docs/BAMBU.md.",
@@ -918,6 +1018,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Koneksi gagal. Pada firmware yang lebih baru, aktifkan mode Hanya LAN dan Mode Pengembang di printer."
     },
     "catalog": {
+      "Camera": "Kamera",
+      "No camera": "Tanpa kamera",
+      "A picture now and then": "Gambar sesekali",
+      "Live pictures": "Gambar langsung",
       "Bambu Lab printer": "Printer Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Printer Bambu Lab di jaringan Anda: progres, sisa waktu dan waktu selesai, lapisan, dan suhu. Atur di Pengaturan › Umum › Printer Bambu Lab (lihat docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Nama printer (kosong = semua printer)",
@@ -927,6 +1031,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "th": {
     "strings": {
+      "w.bambu.cameraAuth": "เครื่องพิมพ์ปฏิเสธรหัสเข้าถึงของกล้อง ตรวจสอบที่หน้าจอของเครื่องพิมพ์",
+      "w.bambu.cameraLiveview": "กล้องของเครื่องพิมพ์ปิดอยู่ เปิดโหมด LAN Mode Liveview บนเครื่องพิมพ์ (การตั้งค่า › เครือข่าย)",
       "s.bambu.title": "เครื่องพิมพ์ Bambu Lab",
       "s.bambu.enable": "เชื่อมต่อกับเครื่องพิมพ์ Bambu Lab (สำหรับวิดเจ็ตเครื่องพิมพ์ Bambu Lab)",
       "s.bambu.hint": "เอเจนต์อ่านรายงานของเครื่องพิมพ์แต่ละเครื่องผ่านเครือข่ายภายในของคุณ ไม่เคยเริ่ม หยุด หรือเปลี่ยนงานพิมพ์ และไม่มีข้อมูลใดส่งไปยังคลาวด์ของ Bambu ป้อนที่อยู่ IP หมายเลขซีเรียล และรหัสเข้าถึง LAN จากหน้าจอเครื่องพิมพ์ แล้วกด ทดสอบ เพื่อปักหมุดใบรับรองของเครื่องพิมพ์ รหัสเข้าถึงจะไม่ถูกส่งไปยังโทรศัพท์ ดู docs/BAMBU.md",
@@ -969,6 +1075,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "การเชื่อมต่อล้มเหลว สำหรับเฟิร์มแวร์ใหม่ ให้เปิดโหมด LAN เท่านั้น และโหมดนักพัฒนาบนเครื่องพิมพ์"
     },
     "catalog": {
+      "Camera": "กล้อง",
+      "No camera": "ไม่มีกล้อง",
+      "A picture now and then": "ภาพเป็นครั้งคราว",
+      "Live pictures": "ภาพสด",
       "Bambu Lab printer": "เครื่องพิมพ์ Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "เครื่องพิมพ์ Bambu Lab ในเครือข่ายของคุณ: ความคืบหน้า เวลาที่เหลือและเวลาเสร็จ ชั้น และอุณหภูมิ ตั้งค่าได้ที่ การตั้งค่า › ทั่วไป › เครื่องพิมพ์ Bambu Lab (ดู docs/BAMBU.md)",
       "Printer name (empty = all printers)": "ชื่อเครื่องพิมพ์ (ว่าง = ทุกเครื่อง)",
@@ -978,6 +1088,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "uk": {
     "strings": {
+      "w.bambu.cameraAuth": "Принтер відхилив код доступу для камери. Перевірте його на екрані принтера.",
+      "w.bambu.cameraLiveview": "Камера принтера вимкнена. Увімкніть на принтері режим LAN Liveview (Налаштування › Мережа).",
       "s.bambu.title": "Принтери Bambu Lab",
       "s.bambu.enable": "Підключатися до принтерів Bambu Lab (для віджета «Принтер Bambu Lab»)",
       "s.bambu.hint": "Агент читає звіти кожного принтера через локальну мережу. Він ніколи не запускає, не зупиняє й не змінює друк, і нічого не потрапляє до хмари Bambu. Введіть IP-адресу, серійний номер і код доступу LAN з екрана принтера, потім натисніть «Перевірити», щоб закріпити сертифікат принтера. Код доступу ніколи не потрапляє на телефон. Див. docs/BAMBU.md.",
@@ -1020,6 +1132,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Не вдалося підключитися. У новіших прошивках увімкніть режим «Лише LAN» і режим розробника."
     },
     "catalog": {
+      "Camera": "Камера",
+      "No camera": "Без камери",
+      "A picture now and then": "Зображення час від часу",
+      "Live pictures": "Живі зображення",
       "Bambu Lab printer": "Принтер Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Принтери Bambu Lab у вашій мережі: перебіг друку, час, що залишився, і час завершення, шар і температури. Налаштуйте їх у розділі Налаштування › Загальні › Принтери Bambu Lab (див. docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Назва принтера (порожньо = усі принтери)",
@@ -1029,6 +1145,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "hi": {
     "strings": {
+      "w.bambu.cameraAuth": "प्रिंटर ने कैमरा का एक्सेस कोड अस्वीकार कर दिया। इसे प्रिंटर की स्क्रीन पर जाँचें।",
+      "w.bambu.cameraLiveview": "प्रिंटर का कैमरा बंद है। प्रिंटर में LAN मोड Liveview चालू करें (सेटिंग्स › नेटवर्क)।",
       "s.bambu.title": "Bambu Lab प्रिंटर",
       "s.bambu.enable": "Bambu Lab प्रिंटरों से जुड़ें (Bambu Lab प्रिंटर विजेट के लिए)",
       "s.bambu.hint": "एजेंट आपके लोकल नेटवर्क पर हर प्रिंटर की रिपोर्ट पढ़ता है। यह कभी कोई प्रिंट शुरू, बंद या बदलता नहीं है, और Bambu के क्लाउड पर कुछ नहीं जाता। प्रिंटर की स्क्रीन से IP पता, सीरियल नंबर और LAN एक्सेस कोड दर्ज करें, फिर प्रिंटर का प्रमाणपत्र पिन करने के लिए टेस्ट दबाएँ। एक्सेस कोड कभी फ़ोन तक नहीं पहुँचता। देखें docs/BAMBU.md।",
@@ -1071,6 +1189,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "कनेक्शन विफल रहा। नए फ़र्मवेयर पर, प्रिंटर में केवल LAN मोड और डेवलपर मोड चालू करें।"
     },
     "catalog": {
+      "Camera": "कैमरा",
+      "No camera": "कैमरा नहीं",
+      "A picture now and then": "कभी-कभी एक तस्वीर",
+      "Live pictures": "लाइव तस्वीरें",
       "Bambu Lab printer": "Bambu Lab प्रिंटर",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "आपके नेटवर्क के Bambu Lab प्रिंटर: प्रगति, बचा समय और पूरा होने का समय, परत और तापमान। इन्हें सेटिंग्स › सामान्य › Bambu Lab प्रिंटर में सेट करें (देखें docs/BAMBU.md)।",
       "Printer name (empty = all printers)": "प्रिंटर का नाम (खाली = सभी प्रिंटर)",
@@ -1080,6 +1202,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "cs": {
     "strings": {
+      "w.bambu.cameraAuth": "Tiskárna odmítla přístupový kód kamery. Zkontrolujte jej na obrazovce tiskárny.",
+      "w.bambu.cameraLiveview": "Kamera tiskárny je vypnutá. Zapněte na tiskárně režim LAN Mode Liveview (Nastavení › Síť).",
       "s.bambu.title": "Tiskárny Bambu Lab",
       "s.bambu.enable": "Připojit se k tiskárnám Bambu Lab (pro widget Tiskárna Bambu Lab)",
       "s.bambu.hint": "Agent čte hlášení každé tiskárny přes místní síť. Nikdy nespouští, nezastavuje ani nemění tisk a nic neposílá do cloudu Bambu. Zadejte IP adresu, sériové číslo a přístupový kód LAN z displeje tiskárny a pak stiskněte Otestovat, aby se připnul certifikát tiskárny. Přístupový kód se nikdy nedostane do telefonu. Viz docs/BAMBU.md.",
@@ -1122,6 +1246,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "Připojení selhalo. U novějšího firmwaru zapněte na tiskárně režim Pouze LAN a režim vývojáře."
     },
     "catalog": {
+      "Camera": "Kamera",
+      "No camera": "Bez kamery",
+      "A picture now and then": "Občas snímek",
+      "Live pictures": "Živé snímky",
       "Bambu Lab printer": "Tiskárna Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "Tiskárny Bambu Lab ve vaší síti: průběh, zbývající čas a čas dokončení, vrstva a teploty. Nastavte je v Nastavení › Obecné › Tiskárny Bambu Lab (viz docs/BAMBU.md).",
       "Printer name (empty = all printers)": "Název tiskárny (prázdné = všechny)",
@@ -1131,6 +1259,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "ar": {
     "strings": {
+      "w.bambu.cameraAuth": "رفضت الطابعة رمز الوصول للكاميرا. تحقق منه على شاشة الطابعة.",
+      "w.bambu.cameraLiveview": "كاميرا الطابعة متوقفة. فعّل وضع LAN Liveview على الطابعة (الإعدادات › الشبكة).",
       "s.bambu.title": "طابعات Bambu Lab",
       "s.bambu.enable": "الاتصال بطابعات Bambu Lab (لأداة طابعة Bambu Lab)",
       "s.bambu.hint": "يقرأ الوكيل تقارير كل طابعة عبر شبكتك المحلية. لا يبدأ أي طباعة ولا يوقفها ولا يغيّرها أبدًا، ولا يُرسل شيء إلى سحابة Bambu. أدخل عنوان IP والرقم التسلسلي ورمز الوصول عبر LAN من شاشة الطابعة، ثم اضغط اختبار لتثبيت شهادة الطابعة. لا يصل رمز الوصول إلى الهاتف أبدًا. راجع docs/BAMBU.md.",
@@ -1173,6 +1303,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "فشل الاتصال. في البرامج الثابتة الأحدث، شغّل وضع LAN فقط ووضع المطوّر على الطابعة."
     },
     "catalog": {
+      "Camera": "الكاميرا",
+      "No camera": "بدون كاميرا",
+      "A picture now and then": "صورة من حين لآخر",
+      "Live pictures": "صور مباشرة",
       "Bambu Lab printer": "طابعة Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "طابعات Bambu Lab على شبكتك: التقدّم والوقت المتبقي ووقت الانتهاء والطبقة ودرجات الحرارة. اضبطها من الإعدادات › عام › طابعات Bambu Lab (راجع docs/BAMBU.md).",
       "Printer name (empty = all printers)": "اسم الطابعة (فارغ = كل الطابعات)",
@@ -1182,6 +1316,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "zh-Hant": {
     "strings": {
+      "w.bambu.cameraAuth": "印表機拒絕了攝影機的存取碼。請在印表機畫面上檢查。",
+      "w.bambu.cameraLiveview": "印表機的攝影機已關閉。請在印表機上開啟「LAN 模式即時畫面」（設定 › 網路）。",
       "s.bambu.title": "Bambu Lab 印表機",
       "s.bambu.enable": "連線到 Bambu Lab 印表機（用於 Bambu Lab 印表機小工具）",
       "s.bambu.hint": "代理程式透過區域網路讀取每台印表機的報告。它從不開始、停止或變更列印，也不會傳送任何內容到 Bambu 雲端。輸入印表機螢幕上的 IP 位址、序號和區域網路存取碼，然後按「測試」釘選印表機的憑證。存取碼絕不會傳到手機。請參閱 docs/BAMBU.md。",
@@ -1224,6 +1360,10 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "連線失敗。較新的韌體需要在印表機上開啟「僅限區域網路」模式和開發者模式。"
     },
     "catalog": {
+      "Camera": "攝影機",
+      "No camera": "不顯示攝影機",
+      "A picture now and then": "偶爾顯示一張畫面",
+      "Live pictures": "即時畫面",
       "Bambu Lab printer": "Bambu Lab 印表機",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "網路中的 Bambu Lab 印表機：進度、剩餘時間與完成時間、層數和溫度。在 設定 › 一般 › Bambu Lab 印表機 中設定（請參閱 docs/BAMBU.md）。",
       "Printer name (empty = all printers)": "印表機名稱（留空 = 全部印表機）",

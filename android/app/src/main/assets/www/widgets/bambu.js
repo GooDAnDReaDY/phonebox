@@ -1,4 +1,4 @@
-import { LOCALE, agentClock, ago, api, fmtDur, fmtHM, h, t } from '../main.js';
+import { API, LOCALE, PANEL_HEADERS, agentClock, ago, api, curPage, fmtDur, fmtHM, h, pages, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -6,10 +6,28 @@ import { every } from './helpers.js';
 // The agent holds the connection to each printer (Settings › General › Bambu Lab printers) and keeps its last report; the
 // widget reads /api/bambu: the printers' names, the connections' states and the reports, never an address or a code. The
 // time left counts down here between reports, from when the printer last sent it, and the finish time follows from it.
+//
+// A printer's camera (the X1, H2, P2S and X2D series) is a second view of the same printer: the agent pulls the picture
+// from the printer's own stream on the local network and sends it as a picture. The phone asks for it now and then
+// ("snapshot") or a few times a second ("live"). The address and the access code stay on the computer: the phone gets the
+// picture and a kind of state, never the address, the code or the stream.
 
 const STATUS = { RUNNING: 'printing', PREPARE: 'preparing', SLICING: 'preparing', INIT: 'preparing', PAUSE: 'paused', FINISH: 'finished', FAILED: 'failed' };
 const ERR = (kind) => 'w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other');
 const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
+
+// The states the agent answers with instead of a picture, as the text the phone shows.
+const CAM_STATE = {
+  starting: 'w.camera.starting',
+  'no-ffmpeg': 'w.camera.noFfmpeg',
+  unreachable: 'w.camera.unreachable',
+  auth: 'w.bambu.cameraAuth',
+  liveview: 'w.bambu.cameraLiveview',
+  'no-picture': 'w.camera.noPicture',
+  busy: 'w.camera.busy',
+  config: 'w.bambu.err.config',
+  notFound: 'w.bambu.notFound',
+};
 
 /** The finish time: the clock time, with the weekday when it is not today. */
 function finishAt(ms) {
@@ -18,7 +36,7 @@ function finishAt(ms) {
   return day + fmtHM(d);
 }
 
-function card(p, o) {
+function card(p, o, cam) {
   const job = p.job || {};
   const kind = p.state !== 'connected' ? null : STATUS[job.status] || 'idle';
   const active = kind === 'printing' || kind === 'paused' || kind === 'preparing';
@@ -27,6 +45,8 @@ function card(p, o) {
       : p.state === 'error' ? t('w.offline') : p.state === 'connecting' ? t('panel.connecting') : t('w.bambu.off')));
   head.classList.add(p.state === 'connected' ? 'connected' : p.state);
   const rows = [head];
+  // the camera's picture takes the room the card has left, between the printer's name and its progress
+  if (cam) rows.push(cam);
   if (p.state === 'error') rows.push(h('div', 'st-error', t(ERR(p.errorKind))));
   if (kind) {
     const fill = h('i');
@@ -57,8 +77,82 @@ function card(p, o) {
 
 W.bambu = {
   needs: ['tick'],
-  create(box, { o }) {
+  create(box, { o, page, w }) {
     let data = null, failed = false, lastKey = '';
+    // the camera's mode: off (no camera), snapshot (a picture now and then) or live (a few pictures a second)
+    const mode = String(o.camera || 'off');
+    const on = mode === 'snapshot' || mode === 'live';
+    const gap = mode === 'live' ? 600 : 10000;
+    const wkey = encodeURIComponent(`${page.id}/${w.id}`);
+    const cams = new Map(); // each printer's camera: the picture, its note and the picture's address
+    let alive = true, running = false;
+
+    // the camera of one printer: its picture and the line under it (why there is no picture)
+    const camOf = (name) => {
+      let c = cams.get(name);
+      if (!c) {
+        const img = h('img', 'bb-cam-img');
+        img.alt = '';
+        const note = h('div', 'bb-cam-note');
+        note.hidden = true;
+        c = { img, note, url: null, el: h('div', 'bb-cam', img, note) };
+        cams.set(name, c);
+      }
+      return c;
+    };
+
+    // the widget is on screen and the phone is awake: only then is a camera worth pulling
+    const visible = () => alive && box.isConnected && !document.hidden && !document.body.classList.contains('night')
+      && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+
+    const pull = async (name, c) => {
+      try {
+        const r = await fetch(`${API}/bambu/camera?widget=${wkey}&printer=${encodeURIComponent(name)}&fresh=${c.url ? '0' : '1'}`,
+          { cache: 'no-store', headers: PANEL_HEADERS });
+        if (r.status === 204) return; // the agent has nothing newer than the picture on the screen
+        if (r.ok) {
+          const url = URL.createObjectURL(await r.blob());
+          // the picture is decoded before it is shown, so the one on the screen never goes blank
+          const probe = new Image();
+          probe.onload = () => {
+            if (c.url) URL.revokeObjectURL(c.url);
+            c.url = url;
+            c.img.src = url;
+            c.img.classList.add('on');
+            c.note.hidden = true;
+          };
+          probe.onerror = () => URL.revokeObjectURL(url);
+          probe.src = url;
+          return;
+        }
+        // a state instead of a picture: the phone is told why there is none
+        const body = await r.json().catch(() => ({}));
+        c.img.classList.remove('on');
+        c.note.textContent = t(CAM_STATE[body.state] || 'w.camera.noPicture');
+        c.note.hidden = false;
+      } catch (_) {
+        c.img.classList.remove('on');
+        c.note.textContent = t('w.offline');
+        c.note.hidden = false;
+      }
+    };
+
+    const loop = async () => {
+      if (running) return;
+      running = true;
+      try {
+        while (visible() && cams.size) {
+          const started = Date.now();
+          for (const [name, c] of cams) {
+            if (!visible()) break;
+            await pull(name, c);
+          }
+          if (!visible()) break;
+          await new Promise((done) => setTimeout(done, Math.max(0, gap - (Date.now() - started))));
+        }
+      } finally { running = false; }
+    };
+
     const load = () => api('/bambu', 'GET', 5000).then((r) => { data = r; failed = false; }, () => { failed = true; });
     const render = () => {
       // the countdown is in minutes: draw again when the minute changes, not on every tick
@@ -70,11 +164,26 @@ W.bambu = {
       const want = String(o.printer || '').trim().toLowerCase();
       const printers = (data.printers || []).filter((p) => !want || p.name.toLowerCase() === want);
       if (!printers.length) { box.replaceChildren(h('div', 'empty', t(want ? 'w.bambu.notFound' : 'w.bambu.none'))); return; }
-      const list = h('div', 'bb-list', ...printers.map((p) => card(p, o)));
+      // the camera of a printer keeps its picture while the card is drawn again, so it does not go blank
+      const list = h('div', 'bb-list', ...printers.map((p) => card(p, o, on ? camOf(p.name).el : null)));
+      // a printer that is gone takes its camera with it, so nothing is pulled for it any more
+      for (const [name, c] of cams) {
+        if (printers.some((p) => p.name === name)) continue;
+        if (c.url) URL.revokeObjectURL(c.url);
+        cams.delete(name);
+      }
       // a request that failed keeps the last answer on screen, and says how old it is
       box.replaceChildren(...[failed && data.at ? h('div', 'st-error', t('w.bambu.stale', { age: ago(data.at) })) : null, list].filter(Boolean));
+      if (on) loop();
     };
     const tick = every(10000, async () => { await load(); if (data && !failed) data.at = Date.now(); render(); });
-    return { update: () => { tick(); render(); } };
+    return {
+      update: () => { tick(); render(); },
+      destroy: () => {
+        alive = false;
+        for (const c of cams.values()) { if (c.url) URL.revokeObjectURL(c.url); c.img.removeAttribute('src'); }
+        cams.clear();
+      },
+    };
   },
 };

@@ -1165,6 +1165,20 @@
         { name: 'A1', state: 'connected', errorKind: null, updated: now() - 5000, job: job('FINISH', 100, 0, 96, 96, 'Cable clips', [32, 0, 30, 0]) },
       ] });
     }
+    // A printer's camera: the picture the agent would pull from the printer's own stream (made up here)
+    if (path === '/api/bambu/camera') {
+      const c = await config();
+      const w = panelWidget(c, q.get('widget'), 'bambu');
+      if (!w) return json({ error: "this Bambu widget isn't on an enabled page of this phone" }, 404);
+      if (String(w.options?.camera || 'off') === 'off') return json({ state: 'off' }, 404);
+      const name = String(q.get('printer') || 'Printer');
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        + '<stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>'
+        + '<rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="80" r="34" fill="none" stroke="#2dd4bf" stroke-width="6"/>'
+        + '<circle cx="160" cy="80" r="12" fill="#2dd4bf"/><text x="160" y="152" text-anchor="middle" font-family="system-ui,sans-serif" '
+        + 'font-size="20" font-weight="700" fill="#e5e7eb">' + name.replace(/[<>&]/g, '') + '</text></svg>';
+      return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+    }
     // the Steam library as the agent reads it from Steam's files: made-up games, covers drawn below
     if (path === '/api/steam/library') {
       const c = await config();

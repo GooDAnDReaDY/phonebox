@@ -547,14 +547,18 @@ internal sealed class FfmpegRun : ICameraRun
     public bool HasEnded => _disposed || (_stdout.IsCompleted && _stderr.IsCompleted);
     public string? LastError { get { lock (_errors) return _errors.Count == 0 ? null : string.Join(" | ", _errors); } }
 
-    public static FfmpegRun Start(string ffmpeg, CameraSource source, Action<byte[]> onFrame)
+    public static FfmpegRun Start(string ffmpeg, CameraSource source, Action<byte[]> onFrame) =>
+        Start(ffmpeg, CameraFeeds.Arguments(source), onFrame);
+
+    /// <summary>ffmpeg with the arguments given (a Bambu printer's camera stream needs its own).</summary>
+    public static FfmpegRun Start(string ffmpeg, IEnumerable<string> args, Action<byte[]> onFrame)
     {
         var psi = new ProcessStartInfo(ffmpeg)
         {
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = false,
             UseShellExecute = false, CreateNoWindow = true,
         };
-        foreach (var a in CameraFeeds.Arguments(source)) psi.ArgumentList.Add(a);
+        foreach (var a in args) psi.ArgumentList.Add(a);
         var p = Process.Start(psi) ?? throw new InvalidOperationException("ffmpeg did not start");
         if (OperatingSystem.IsWindows()) JobObject.Track(p); // ends with the agent, even if the agent is killed
         var run = new FfmpegRun(p);
