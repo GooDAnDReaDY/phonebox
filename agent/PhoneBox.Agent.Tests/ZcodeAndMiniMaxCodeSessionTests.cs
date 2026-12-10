@@ -42,8 +42,15 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         "{\"message_id\":\"m\",\"turn_id\":\"t\",\"message\":{\"role\":\"" + role + "\",\"content\":[{\"type\":\"text\",\"text\":"
             + JsonSerializer.Serialize(text) + "}],\"timestamp\":" + timestamp + "}}";
 
-    private string MiniMaxSessionDir() =>
-        Path.Combine(_root, "minimax", "v2", "sessions", "2026", "12", "04", "07-38-50-050-session_abc");
+    // the session folders are dated: the session of today is the one that is shown
+    private string MiniMaxSessionDir()
+    {
+        var today = DateTime.UtcNow;
+        return Path.Combine(_root, "minimax", "v2", "sessions", today.ToString("yyyy"), today.ToString("MM"),
+            today.ToString("dd"), "07-38-50-050-session_abc");
+    }
+
+    private string MiniMaxRoot() => Path.Combine(_root, "minimax", "v2", "sessions");
 
     [Fact]
     public void AZcodeSessionReportsItsProjectStatusAndTokens()
@@ -56,7 +63,6 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         var session = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
         Assert.Equal("zcode:sess_abcdef", session.Id);
         Assert.Equal("zcode", session.Tool);
-        Assert.Equal("/work/phonebox", session.Project);
         Assert.Equal("idle", session.Status); // the agent finished
         Assert.Equal(1234, session.TotalTokens);
         Assert.Equal(1000, session.InputTokens);
@@ -64,6 +70,9 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         Assert.Null(session.Title); // the titles are not shared yet
         Assert.Equal(now.AddMinutes(-19).ToUnixTimeMilliseconds(), session.Since);
         Assert.Equal(now.AddMinutes(-20).ToUnixTimeMilliseconds(), session.StartedAt);
+        // without a title of its own the row shows the short name, so two sessions of one folder do not look alike
+        Assert.Equal("phonebox-abcdef", session.Name);
+        Assert.Equal("phonebox-abcdef", session.Project);
     }
 
     [Fact]
@@ -74,10 +83,12 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
 
         var shared = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents"), titles: true));
         Assert.Equal("Fix the widget", shared.Title);
+        Assert.Equal("/work/phonebox", shared.Project); // the working directory goes under the title
 
         var hidden = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents"), titles: false));
         Assert.Null(hidden.Title);
         Assert.Equal("phonebox-abcdef", hidden.Name);
+        Assert.Equal("phonebox-abcdef", hidden.Project);
     }
 
     [Fact]
@@ -110,7 +121,7 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
             "{\"api\":\"anthropic-messages\",\"model\":\"MiniMax-M3.1-Flash\",\"provider\":\"minimax\"}");
         Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("user", "Fix the widget", now - 600_000) + NL + MiniMaxLine("assistant", "Done", now));
 
-        var session = Assert.Single(_monitor.ReadMiniMaxCode(Path.Combine(_root, "minimax", "v2", "sessions")));
+        var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
         Assert.Equal("minimax-code:mvs_abc", session.Id);
         Assert.Equal("minimax-code", session.Tool);
         Assert.Equal("MiniMax-M3.1-Flash", session.Model);
@@ -127,15 +138,71 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var dir = MiniMaxSessionDir();
         Write(Path.Combine(dir, "manifest.json"),
-            "{\"sessionId\":\"mvs_abc\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + now + "}");
+            "{\"sessionId\":\"mvs_abc\",\"title\":\"Fix the widget\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + now + "}");
         Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("user", "Fix the widget", now - 600_000) + NL + MiniMaxLine("assistant", "Done", now));
 
-        var shared = Assert.Single(_monitor.ReadMiniMaxCode(Path.Combine(_root, "minimax", "v2", "sessions"), titles: true));
+        var shared = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot(), titles: true));
         Assert.Equal("Fix the widget", shared.Title);
 
-        var hidden = Assert.Single(_monitor.ReadMiniMaxCode(Path.Combine(_root, "minimax", "v2", "sessions"), titles: false));
+        var hidden = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot(), titles: false));
         Assert.Null(hidden.Title);
         Assert.Equal("mvs_ab", hidden.Name);
+    }
+
+    [Fact]
+    public void TheFirstQuestionIsNeverUsedForTheTitle()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var dir = MiniMaxSessionDir();
+        Write(Path.Combine(dir, "manifest.json"),
+            "{\"sessionId\":\"mvs_abc\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + now + "}");
+        Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("user", "list the plugins", now - 600_000) + NL + MiniMaxLine("assistant", "Done", now));
+
+        var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot(), titles: true));
+        Assert.Null(session.Title); // no title of its own: the row keeps its short name
+        Assert.Equal("mvs_ab", session.Name);
+    }
+
+    [Fact]
+    public void ADayThatIsOverIsNotReadAtAll()
+    {
+        // a session of five days ago: its folder is over and nothing inside it is read
+        var old = DateTime.UtcNow.AddDays(-5);
+        var dir = Path.Combine(MiniMaxRoot(), old.ToString("yyyy"), old.ToString("MM"), old.ToString("dd"), "07-38-50-050-session_old");
+        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        Write(Path.Combine(dir, "manifest.json"), "{\"sessionId\":\"mvs_old\",\"createdAtMs\":" + stamp + ",\"updatedAtMs\":" + stamp + "}");
+        Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("assistant", "Done", stamp) + NL);
+
+        Assert.Empty(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+    }
+
+    [Fact]
+    public void ARecordLongerThanTheTailIsReadFromItsOwnStart()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var dir = MiniMaxSessionDir();
+        Write(Path.Combine(dir, "manifest.json"),
+            "{\"sessionId\":\"mvs_abc\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + (now - 600_000) + "}");
+        // a record of 40 KiB: the tail of the log is a piece of it, so it is read from its own start
+        var big = MiniMaxLine("assistant", new string('x', 40 * 1024), now);
+        Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("user", "Fix the widget", now - 600_000) + NL + big + NL);
+
+        var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+        Assert.Equal(now, session.Since); // the time of the big record, not the manifest's
+    }
+
+    [Fact]
+    public void AHandEditedNullSectionDoesNotBreakTheMonitor()
+    {
+        var path = Path.Combine(_root, "config.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, "{\"zcode\": null, \"minimaxCode\": null}");
+
+        var config = new ConfigStore(path).Get();
+        Assert.NotNull(config.Zcode);
+        Assert.NotNull(config.MiniMaxCode);
+        Assert.False(config.Zcode.Sessions);
+        Assert.False(config.MiniMaxCode.Sessions);
     }
 
     [Fact]

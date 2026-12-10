@@ -232,9 +232,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   asked of the network. Turning the setting off stops the scan and forgets what was read.
 - **MiniMax Code sessions** (off by default; **Settings › General › AI sessions › Show MiniMax Code sessions**): while enabled,
   the agent scans the dated session folders under `~/.minimax/v2/sessions` and reads each session's `manifest.json` and
-  `llm-call.json`, and the timestamps of its `messages.jsonl` (the last line for the last activity, the first lines for the
-  first question, and only while **Show MiniMax Code session titles on the phone** is also on). Only the session id, status,
-  times and model are kept for the panel; prompts, replies and tool arguments are never shown, stored or sent. Nothing is
+  `llm-call.json`, and the timestamps of its `messages.jsonl` (the last line for the last activity). Only the session id, status,
+  times and model are kept for the panel; the title MiniMax Code wrote for the session is read only while **Show MiniMax Code
+  session titles on the phone** is also on, and with it off no title is kept or sent. Prompts, replies and tool arguments are
+  never shown, stored or sent, and the first question of a session is never read. Nothing is
   asked of the network. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of

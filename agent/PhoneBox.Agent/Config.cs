@@ -722,8 +722,8 @@ public sealed class MiniMaxCodeConfig
 {
     /// <summary>Show recent MiniMax Code sessions on the AI sessions widget (off by default).</summary>
     public bool Sessions { get; set; }
-    /// <summary>Show each MiniMax Code session's title on the phone. The title is the session's first question, so it
-    /// stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    /// <summary>Show each MiniMax Code session's title on the phone. The title is the one MiniMax Code wrote for the
+    /// session, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
 }
 
@@ -1586,6 +1586,8 @@ public sealed partial class ConfigStore(string path)
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
+        c.Zcode ??= new(); // a hand-edited "zcode": null must not break the session monitor
+        c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();

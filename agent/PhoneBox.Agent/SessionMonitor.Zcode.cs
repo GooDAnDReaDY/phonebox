@@ -98,6 +98,10 @@ public sealed partial class SessionMonitor
         var busy = !finished && recent;
 
         var title = titles ? ZcodeStr(root, "description") : null;
+        var name = ZcodeName(cwd, id);
+        // Without a title of its own the row shows the short name (the folder and the short id): the working directory
+        // alone tells two sessions of the same folder apart by nothing.
+        var project = title is null ? name : cwd;
         var tokens = ZcodeNum(root, "totalTokens");
         var usage = ZcodeProp(root, "usage");
         var input = usage is { } u ? ZcodeNum(u, "inputTokens") : null;
@@ -106,8 +110,8 @@ public sealed partial class SessionMonitor
         return new AgentSession(
             Id: "zcode:" + id,
             Tool: "zcode",
-            Name: ZcodeName(cwd, id),
-            Project: cwd,
+            Name: name,
+            Project: project,
             Status: busy ? "busy" : "idle",
             WaitingFor: null,
             Since: updated.Value,
@@ -116,7 +120,7 @@ public sealed partial class SessionMonitor
             InputTokens: input,
             OutputTokens: output,
             Title: title,
-            UntitledName: ZcodeName(cwd, id));
+            UntitledName: name);
     }
 
     /// <summary>The row's name without a shared title: the project folder and a short session id, as the other tools do it.</summary>

@@ -48,6 +48,10 @@
   "vibe": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false, "timeoutSec": 90 },
   // Cline sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "cline": { "sessions": false, "shareSessionTitles": false },
+  // zcode sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "zcode": { "sessions": false, "shareSessionTitles": false },
+  // MiniMax Code sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "minimaxCode": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
   "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
