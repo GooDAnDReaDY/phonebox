@@ -47,6 +47,13 @@ internal static class ClineQuota
         Path.Combine(dataDir ?? DataDir(), "settings", "providers.json");
 
     /// <summary>
+    /// The settings file, opened so that the CLI is never blocked while it writes its token: the file is the CLI's
+    /// own, and it replaces it while it signs in or refreshes the sign-in.
+    /// </summary>
+    internal static FileStream OpenSettings(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    /// <summary>
     /// The sign-in the Cline CLI wrote: the access token (without the prefix the CLI puts in front of it), the
     /// account it belongs to and the time it expires. Null when the CLI is not signed in.
     /// </summary>
@@ -56,7 +63,8 @@ internal static class ClineQuota
         if (!File.Exists(path)) return null;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            using var file = OpenSettings(path);
+            using var doc = JsonDocument.Parse(file);
             var auth = Prop(Prop(Prop(Prop(doc.RootElement, "providers"), "cline"), "settings"), "auth");
             var token = Str(auth, "accessToken");
             if (string.IsNullOrWhiteSpace(token)) return null;

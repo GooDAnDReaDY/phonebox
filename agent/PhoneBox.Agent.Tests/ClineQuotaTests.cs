@@ -52,6 +52,40 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public void TheCliCanWriteItsTokenWhileTheFileIsRead()
+    {
+        WriteSignIn();
+        // the file is the CLI's own, and it writes the token while PhoneBox reads it: our handle must not block that
+        // (the CLI writes it the way Node does, with the file shared)
+        using var reader = ClineQuota.OpenSettings(SettingsPath);
+        using var writer = new FileStream(SettingsPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+    }
+
+    [Fact]
+    public void TheSignInIsReadWhileTheCliWritesIt()
+    {
+        WriteSignIn();
+        using var writer = new FileStream(SettingsPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        var credentials = ClineQuota.ReadCredentials(SettingsPath);
+        Assert.NotNull(credentials);
+    }
+
+    [Fact]
+    public void ClineIsAskedForACardOnly()
+    {
+        // Cline has no limits: a clock's status line and a quota ring would show nothing, so they are not asked for
+        var clock = Path.Combine(_root, "clock.json");
+        File.WriteAllText(clock, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":true,"providers":["cline"]}}]}]}""");
+        Assert.False(new ConfigStore(clock).Get().ShowClineQuota());
+        var ring = Path.Combine(_root, "ring.json");
+        File.WriteAllText(ring, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotaring","x":0,"y":0,"w":4,"h":3,"options":{"provider":"cline"}}]}]}""");
+        Assert.False(new ConfigStore(ring).Get().ShowClineQuota());
+        var card = Path.Combine(_root, "card.json");
+        File.WriteAllText(card, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","x":0,"y":0,"w":4,"h":3,"options":{"providers":["cline"]}}]}]}""");
+        Assert.True(new ConfigStore(card).Get().ShowClineQuota());
+    }
+
+    [Fact]
     public void NoSignInIsNoCredentials()
     {
         Assert.Null(ClineQuota.ReadCredentials(Path.Combine(_root, "missing.json")));

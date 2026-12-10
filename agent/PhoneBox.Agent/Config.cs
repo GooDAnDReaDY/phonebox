@@ -280,10 +280,12 @@ public sealed class AgentConfig
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Cline quotas: a Quotas or CodexBar
-    /// widget, or a Clock with its status line, whose providers include Cline, or a Quota ring set to Cline.
+    /// widget whose providers include Cline. Cline has no limits, so it shows on no quota ring and on no clock's
+    /// status line, and nothing is asked for those.
     /// Cline is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
-    public bool ShowClineQuota() => ShowProviderQuota("cline");
+    public bool ShowClineQuota() => Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type is "codexbar" or "quotas" && WidgetIncludesProvider(w, "cline"));
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
