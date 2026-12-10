@@ -38,6 +38,8 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///  - Command Code: the account summary the Command Code app keeps on this computer (Windows:
 ///    %APPDATA%\Command Code\app-state.json, macOS: ~/Library/Application Support/Command Code\app-state.json), read as the app
 ///    wrote it: no request, no key, nothing sent anywhere.
+///  - Cline: api.cline.bot/api/v1 with the bearer of the Cline CLI sign-in on this computer, only while a page shows
+///    Cline quotas. The token is only read and never refreshed; the Cline CLI refreshes it itself.
 /// </summary>
 public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonitor> log) : BackgroundService
 {
@@ -262,7 +264,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     /// <summary>Seeds quota state in unit tests without running background loops.</summary>
     internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null,
-        QuotaProvider? ollama = null, QuotaProvider? vibe = null, QuotaProvider? zai = null, QuotaProvider? commandCode = null)
+        QuotaProvider? ollama = null, QuotaProvider? vibe = null, QuotaProvider? zai = null, QuotaProvider? commandCode = null,
+        QuotaProvider? cline = null)
     {
         _claude = claude;
         if (external is not null) _external = external;
@@ -271,6 +274,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         if (vibe is not null) _vibe = vibe;
         if (zai is not null) _zai = zai;
         if (commandCode is not null) _commandCode = commandCode;
+        if (cline is not null) _cline = cline;
     }
 
     public IReadOnlyList<QuotaProvider> Snapshot() => Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -316,7 +320,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "commandcode" }
+        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "commandcode", "cline" }
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
@@ -328,12 +332,14 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 // the same rule as Grok: a reading with credits but no window is a good reading
                 "zai" => GrokSelect(_zai, external.FirstOrDefault(p => p.Id == id), now),
                 "commandcode" => GrokSelect(_commandCode, external.FirstOrDefault(p => p.Id == id), now),
+                // a balance with no windows is a good reading, like Ollama and Grok
+                "cline" => GrokSelect(_cline, external.FirstOrDefault(p => p.Id == id), now),
                 "antigravity" => AntigravitySelect(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(null, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "commandcode"))
+            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "commandcode" or "cline"))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
         return core.Concat(_extraClaudeView).Concat(extra).Select(p => Rolled(p, now)).ToList();
@@ -588,6 +594,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             try { await CommandCodeTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("commandcode quota: {Msg}", ex.Message); }
+            try { await ClineTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("cline quota: {Msg}", ex.Message); }
             try { await VibeTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("vibe quota: {Msg}", ex.Message); }

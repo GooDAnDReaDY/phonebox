@@ -311,6 +311,7 @@ restart it after changing or removing the key). PhoneBox asks
 [`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
 quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
 The key is never written to the log or sent to the phone.
+**Cline quotas** are off by default. They use the sign-in of the Cline CLI on this computer (`cline auth`), so sign in with the CLI first; PhoneBox reads the token from the CLI's own settings file (`~/.cline/data/settings/providers.json` by default; `CLINE_DATA_DIR` and `CLINE_DIR` override that folder) without refreshing it. Tick **Cline** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) to ask `api.cline.bot` for the balance every 5 minutes, only while an enabled page shows Cline quotas. The card shows the dollars left and the name of the plan. The token is never written to the log or sent to the phone.
 
 **Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
 it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer

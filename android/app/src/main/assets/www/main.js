@@ -1541,6 +1541,7 @@ export const mediaHtml = () => `
 export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
   claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
+  cline: { color: '#7dd3fc', light: '#075985', logo: '⬡' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },

@@ -17342,6 +17342,40 @@
   active = resolveLang(pref);
   applyLanguageAttributes();
 
+  // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const clineHint = {
+    'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
+    'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
+    'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
+    'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
+    'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
+    'pt-BR': 'O Cline (desativado por padrão) usa o login da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem renová-lo e só consulta api.cline.bot enquanto uma página ativa mostra cotas do Cline.',
+    'ro': 'Cline (dezactivat implicit) folosește autentificarea CLI-ului Cline de pe acest computer (cline auth). PhoneBox citește acel token fără a-l reînnoi și întreabă api.cline.bot doar cât timp o pagină activă afișează cotele Cline.',
+    'nl': 'Cline (standaard uit) gebruikt de aanmelding van de Cline CLI op deze computer (cline auth). PhoneBox leest dat token zonder het te vernieuwen en vraagt api.cline.bot alleen zolang een actieve pagina Cline-quota toont.',
+    'pl': 'Cline (domyślnie wyłączony) korzysta z logowania CLI Cline na tym komputerze (cline auth). PhoneBox odczytuje ten token bez jego odnawiania i pyta api.cline.bot tylko wtedy, gdy aktywna strona pokazuje limity Cline.',
+    'ru': 'Cline (по умолчанию выключен) использует вход Cline CLI на этом компьютере (cline auth). PhoneBox читает этот токен, не обновляя его, и обращается к api.cline.bot, только пока активная страница показывает лимиты Cline.',
+    'el': 'Το Cline (απενεργοποιημένο από προεπιλογή) χρησιμοποιεί τη σύνδεση του Cline CLI σε αυτόν τον υπολογιστή (cline auth). Το PhoneBox διαβάζει αυτό το token χωρίς να το ανανεώνει και ρωτά το api.cline.bot μόνο όσο μια ενεργή σελίδα δείχνει όρια Cline.',
+    'vi': 'Cline (tắt theo mặc định) dùng đăng nhập của Cline CLI trên máy này (cline auth). PhoneBox đọc token đó mà không làm mới nó, và chỉ hỏi api.cline.bot khi một trang đang bật hiển thị hạn mức Cline.',
+    'zh': 'Cline（默认关闭）使用本机上 Cline CLI 的登录（cline auth）。PhoneBox 读取该令牌但不刷新它，并且只在已启用的页面显示 Cline 配额时才查询 api.cline.bot。',
+    'ja': 'Cline（既定ではオフ）は、このコンピューター の Cline CLI のサインイン（cline auth）を使います。PhoneBox はそのトークンを更新せずに読み取り、有効なページが Cline のクォータを表示している間だけ api.cline.bot に問い合わせます。',
+    'ko': 'Cline(기본값은 꺼짐)은 이 컴퓨터의 Cline CLI 로그인(cline auth)을 사용합니다. PhoneBox는 그 토큰을 갱신하지 않고 읽으며, 활성화된 페이지가 Cline 할당량을 표시할 때만 api.cline.bot에 요청합니다.',
+    'id': 'Cline (nonaktif secara bawaan) memakai login Cline CLI di komputer ini (cline auth). PhoneBox membaca token itu tanpa memperbaruinya, dan hanya menghubungi api.cline.bot selama halaman aktif menampilkan kuota Cline.',
+    'th': 'Cline (ปิดไว้โดยค่าเริ่มต้น) ใช้การเข้าสู่ระบบของ Cline CLI บนเครื่องนี้ (cline auth) PhoneBox อ่านโทเคนนั้นโดยไม่ต่ออายุ และจะสอบถาม api.cline.bot เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Cline เท่านั้น',
+    'uk': 'Cline (типово вимкнено) використовує вхід Cline CLI на цьому комп’ютері (cline auth). PhoneBox читає цей токен, не оновлюючи його, і звертається до api.cline.bot, лише поки активна сторінка показує ліміти Cline.',
+    'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
+    'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
+    'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
+  };
+
+  for (const [lang, hint] of Object.entries(clineHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
+    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+  }
+
   window.PhoneBoxI18n = Object.freeze({
     LANGUAGES,
     STRINGS,
