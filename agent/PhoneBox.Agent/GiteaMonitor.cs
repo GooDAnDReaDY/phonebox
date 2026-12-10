@@ -170,7 +170,9 @@ public sealed class GiteaMonitor : BackgroundService
         using (user) login = Str(user.RootElement, "login");
 
         var reviews = await Search(host, token, "state=open&type=pulls&review_requested=true", ct);
-        var mine = await Search(host, token, login is null ? "state=open&type=pulls" : $"state=open&type=pulls&created_by={Uri.EscapeDataString(login)}", ct);
+        // Gitea's issue search has no created_by parameter, so the answer is checked here: only the pull requests the
+        // signed-in user wrote are "my" ones.
+        List<GiteaPr> mine = login is null ? [] : await Search(host, token, "state=open&type=pulls&created=true", ct, login);
 
         var (list, total) = await Get("/api/v1/notifications?status-types=unread&page=1&limit=1", host, token, ct);
         int notifications;
@@ -183,9 +185,10 @@ public sealed class GiteaMonitor : BackgroundService
             using (threads) notes = ParseNotes(threads.RootElement);
         }
 
-        // the CI state of the newest pull requests: two more requests each, and a failure there is only a blank icon
+        // the CI state of the newest of the user's own pull requests: two more requests each, and a failure there is
+        // only a blank icon. The budget goes to the user's own pull requests, the ones whose CI they watch.
         var cis = new Dictionary<(string Repo, int Number), string>();
-        foreach (var pr in reviews.Concat(mine).Take(MaxCi))
+        foreach (var pr in mine.Take(MaxCi))
             if (await CiState(host, token, pr, ct) is { } ci) cis[(pr.Repo, pr.Number)] = ci;
         reviews = reviews.Select(pr => cis.TryGetValue((pr.Repo, pr.Number), out var ci) ? pr with { Ci = ci } : pr).ToList();
         mine = mine.Select(pr => cis.TryGetValue((pr.Repo, pr.Number), out var ci) ? pr with { Ci = ci } : pr).ToList();
@@ -194,7 +197,9 @@ public sealed class GiteaMonitor : BackgroundService
     }
 
     /// <summary>The pull requests a search returns, newest first.</summary>
-    private async Task<List<GiteaPr>> Search(string host, string token, string query, CancellationToken ct)
+    /// <param name="onlyAuthor">When given, only the pull requests of that user are returned: the server's answer is
+    /// checked, because the search itself cannot ask for "mine".</param>
+    private async Task<List<GiteaPr>> Search(string host, string token, string query, CancellationToken ct, string? onlyAuthor = null)
     {
         var (doc, _) = await Get("/api/v1/repos/issues/search?" + query + "&page=1&limit=" + MaxPrs, host, token, ct);
         using (doc)
@@ -205,7 +210,9 @@ public sealed class GiteaMonitor : BackgroundService
             {
                 if (list.Count >= MaxPrs) break;
                 var pr = Pr(item);
-                if (pr is not null) list.Add(pr);
+                if (pr is null) continue;
+                if (onlyAuthor is not null && !string.Equals(pr.Author, onlyAuthor, StringComparison.OrdinalIgnoreCase)) continue;
+                list.Add(pr);
             }
             return list;
         }
@@ -267,6 +274,7 @@ public sealed class GiteaMonitor : BackgroundService
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (GiteaErrorException ex) when (ex.Auth) { throw; } // a refused token is an error, not a blank icon
         catch { return null; } // a pull request without a CI state shows a blank icon, not an error
     }
 

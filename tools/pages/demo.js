@@ -1105,6 +1105,8 @@
     }
     // Gitea: made-up pull requests (two waiting for a review, two of the user's own with a CI state)
     if (path === '/api/gitea') {
+      const g = (await config()).gitea || {};
+      if (!g.enabled) return json({ enabled: false, snapshot: null }); // the agent answers like this when Gitea is off
       const pr = (repo, number, title, author, ci) => ({ repo, number, title, author, draft: number === 4, ci: ci || null, updated: now() - 3_600_000 * number });
       return json({ enabled: true, snapshot: { user: 'vadim', notifications: 3, updatedAt: now() - 60_000, error: null,
         reviewRequests: [pr('ersinkoc/phonebox', 1514, 'Stabilize the audio meter browser fixture', 'someone', null),

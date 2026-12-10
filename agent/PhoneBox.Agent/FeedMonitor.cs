@@ -251,7 +251,8 @@ internal static class FeedHttp
         return allowPrivate && IsPrivate(ip);
     }
 
-    private static bool IsPrivate(IPAddress ip)
+    /// <summary>An address of the local network: 10/8, 172.16/12, 192.168/16, the CGNAT range and the IPv6 ULA.</summary>
+    internal static bool IsPrivate(IPAddress ip)
     {
         var b = ip.GetAddressBytes();
         if (ip.AddressFamily == AddressFamily.InterNetwork)

@@ -227,6 +227,59 @@ public sealed class GiteaMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSearchForMyOwnPullRequestsAsksForCreatedAndSkipsTheOtherUsers()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+
+        // Gitea's issue search has no created_by parameter, so the query asks for created and the answer is checked here
+        var mine = _gitea.Calls.Where(c => c.Uri.AbsolutePath == "/api/v1/repos/issues/search" && !c.Uri.Query.Contains("review_requested")).ToList();
+        Assert.Single(mine);
+        Assert.Contains("created=true", mine[0].Uri.Query);
+        Assert.DoesNotContain("created_by", mine[0].Uri.Query);
+
+        var s = monitor.Snapshot();
+        Assert.Equal(2, s.MyPrs.Count);
+        Assert.All(s.MyPrs, pr => Assert.Equal("vadim", pr.Author));
+    }
+
+    [Fact]
+    public async Task TheCiBudgetGoesToTheUsersOwnPullRequestsOnly()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+
+        // the review request gets no CI state: the budget is for the user's own pull requests
+        Assert.DoesNotContain(_gitea.Calls, c => c.Uri.AbsolutePath.EndsWith("/pulls/1514"));
+        Assert.Contains(_gitea.Calls, c => c.Uri.AbsolutePath.EndsWith("/pulls/1"));
+    }
+
+    [Fact]
+    public void AChangedServerAddressClearsTheSavedToken()
+    {
+        var stored = new GiteaConfig { Enabled = true, Host = Host, Token = Token };
+
+        var proposed = new AgentConfig { Gitea = new GiteaConfig { Enabled = true, Host = "https://other.example.com" } };
+        Assert.False(GiteaConfig.KeepSecrets(proposed, stored));
+        Assert.Null(proposed.Gitea.Token); // the token of one server is never sent to another
+
+        var same = new AgentConfig { Gitea = new GiteaConfig { Enabled = true, Host = Host } };
+        Assert.True(GiteaConfig.KeepSecrets(same, stored));
+        Assert.Equal(Token, same.Gitea.Token);
+    }
+
+    [Theory]
+    [InlineData("https://gitea.example.com")]
+    [InlineData("http://127.0.0.1:3000")]
+    [InlineData("http://localhost:3000")]
+    [InlineData("http://192.168.1.10:3000")]
+    public void HttpsOrAServerOnThisComputerOrInTheLocalNetworkIsAnAddress(string address) =>
+        Assert.NotNull(GiteaConfig.CleanHost(address));
+
+    [Fact]
+    public void PlainHttpIsRefusedForAPublicServer() => Assert.Null(GiteaConfig.CleanHost("http://gitea.example.com"));
+
+    [Fact]
     public void ThePhoneMayAskTheAgentForTheGiteaAnswer()
     {
         Assert.True(Lan.AllowedOverLan(new PathString("/api/gitea")));
@@ -265,7 +318,7 @@ public sealed class GiteaMonitorTests : IDisposable
             else if (path == "/api/v1/repos/issues/search" && query.Contains("review_requested=true"))
                 body = """[{"number":1514,"title":"Stabilize the audio meter browser fixture","state":"open","updated_at":"2026-12-08T09:00:00Z","user":{"login":"someone"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":false}}]""";
             else if (path == "/api/v1/repos/issues/search")
-                body = """[{"number":1,"title":"Gitea: read the pull requests of your own server","state":"open","updated_at":"2026-12-08T10:00:00Z","user":{"login":"vadim"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":false}},{"number":2,"title":"Document the Gitea access token","state":"open","updated_at":"2026-12-08T10:00:00Z","user":{"login":"vadim"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":true}}]""";
+                body = """[{"number":1,"title":"Gitea: read the pull requests of your own server","state":"open","updated_at":"2026-12-08T10:00:00Z","user":{"login":"vadim"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":false}},{"number":2,"title":"Document the Gitea access token","state":"open","updated_at":"2026-12-08T10:00:00Z","user":{"login":"vadim"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":true}},{"number":3,"title":"Someone else's pull request","state":"open","updated_at":"2026-12-08T10:00:00Z","user":{"login":"someone"},"repository":{"full_name":"phonebox/agent"},"pull_request":{"draft":false}}]""";
             else if (path == "/api/v1/notifications" && Limit(query) == "1")
             {
                 body = "[]";

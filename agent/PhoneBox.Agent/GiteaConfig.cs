@@ -45,7 +45,16 @@ public sealed partial class GiteaConfig
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
         if (string.IsNullOrEmpty(uri.Host) || uri.UserInfo.Length > 0) return null;
         if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)) return null;
+        // the token goes to the server in a header: plain http is only for a server on this computer or in the local network
+        if (uri.Scheme == Uri.UriSchemeHttp && !LocalAddress(uri.Host)) return null;
         return t.TrimEnd('/');
+    }
+
+    /// <summary>Whether the host names this computer or the local network, where plain http is allowed.</summary>
+    internal static bool LocalAddress(string host)
+    {
+        if (System.Net.IPAddress.TryParse(host, out var ip)) return System.Net.IPAddress.IsLoopback(ip) || FeedHttp.IsPrivate(ip);
+        return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || FeedHttp.IsLocalName(host);
     }
 
     /// <summary>Trimmed, with an empty address or token as none.</summary>
@@ -71,7 +80,18 @@ public sealed partial class GiteaConfig
     internal static bool KeepSecrets(AgentConfig? proposed, GiteaConfig stored)
     {
         if (proposed?.Gitea is not { } gitea) return false;
+        // A token belongs to one server: when the address changes, the stored token is not kept, or it would be sent to
+        // the new server.
+        if (!SameHost(gitea.Host, stored.Host))
+        {
+            gitea.Token = null;
+            return false;
+        }
         if (gitea.Token is null && stored.Token is not null) { gitea.Token = stored.Token; return true; }
         return false;
     }
+
+    /// <summary>Whether the two addresses name the same server.</summary>
+    internal static bool SameHost(string? one, string? two) =>
+        string.Equals(CleanHost(one), CleanHost(two), StringComparison.OrdinalIgnoreCase);
 }

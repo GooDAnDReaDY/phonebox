@@ -58,7 +58,20 @@ W.gitea = {
     const render = () => {
       if (failed) { err.textContent = t('w.unavailable'); return; }
       if (!data) return;
-      if (!data.enabled) { err.textContent = t('w.gitea.turnOn'); return; }
+      if (!data.enabled) {
+        err.textContent = t('w.gitea.turnOn');
+        // a turned-off Gitea leaves nothing behind: no rows and no notification titles
+        user.textContent = '';
+        bell.replaceChildren();
+        nc.textContent = '';
+        rc.textContent = '';
+        mc.textContent = '';
+        noteSec.style.display = notes.style.display = 'none';
+        notes.replaceChildren();
+        rev.replaceChildren();
+        mine.replaceChildren();
+        return;
+      }
       const s = data.snapshot || {};
       if (s.error) { err.textContent = s.error; } else { err.textContent = ''; }
       const items = o?.notifications === true ? (s.notificationItems || []) : [];
