@@ -89,6 +89,8 @@ public sealed class BambuCamera : IDisposable
         public long FrameSeq;
         /// <summary>What the printer said last about its camera stream, so a change can be noticed.</summary>
         public string? Hint;
+        /// <summary>Whether the stream's end was already logged, so it is logged once per attempt.</summary>
+        public bool RtspEnded;
         /// <summary>Which start the running streams are: a stopped one's last buffered frame mustn't count for the next.</summary>
         public int Generation;
         public bool GotFrame;
@@ -179,34 +181,39 @@ public sealed class BambuCamera : IDisposable
                     continue;
                 }
                 // what each stream said when it ended
-                if (feed.Rtsp is { } rtsp && rtsp.HasEnded && feed.RtspState == "")
+                if (feed.Rtsp is { } rtsp && rtsp.HasEnded && !feed.RtspEnded)
                 {
-                    feed.RtspState = rtsp.LastError is { } said ? Classify(said) : "no-picture";
+                    feed.RtspEnded = true;
+                    var said = rtsp.LastError;
+                    if (feed.RtspState == "") feed.RtspState = said is { } text ? Classify(text) : "no-picture";
                     _log.LogInformation("bambu camera {Name}: the stream ended ({Detail})", feed.Printer.Name,
-                        CameraFeeds.Mask(rtsp.LastError ?? "", feed.Url));
+                        CameraFeeds.Mask(said ?? "", feed.Url));
                 }
                 if (feed.Jpeg is { } jpeg && jpeg.HasEnded && feed.JpegState == "")
                 {
                     feed.JpegState = jpeg is BambuJpegStream own && own.State != "" ? own.State : ClassifyJpeg(jpeg.LastError);
                     _log.LogInformation("bambu camera {Name}: the printer's own stream ended ({Detail})", feed.Printer.Name, jpeg.LastError ?? "");
                 }
-                // The printer says whether it serves a stream: it changed its mind (the user turned LAN Mode Liveview
-                // on or off), so the stream is tried again at once.
+                // The printer says whether it serves a stream: "disable" while LAN Mode Liveview is off on it. That
+                // is what the widget shows - and not a printer out of reach - but the stream is pulled either way, as
+                // the answer can be an old one. When the answer changes, the stream is tried again at once.
                 var hint = Hint(feed);
-                var changed = hint != feed.Hint;
-                feed.Hint = hint;
-                // the printer says it serves no stream: that is what the widget shows, not a printer out of reach
-                if (hint == "disable" && (feed.RtspState is "" or "unreachable")) feed.RtspState = "liveview";
+                if (hint != feed.Hint)
+                {
+                    feed.Hint = hint;
+                    feed.Backoff = 0;
+                    feed.RetryAt = now;
+                }
                 var running = (feed.Rtsp is { HasEnded: false }) || (feed.Jpeg is { HasEnded: false });
                 var stale = feed.GotFrame && now - feed.FrameAt > StallMs;
-                if (running && !stale && !changed) { feed.State = StateOf(feed); continue; }
+                if (running && !stale) { feed.State = StateOf(feed); continue; }
                 // nothing came (or it came and stopped): both streams are closed and tried again after a wait
                 if (feed.Rtsp is not null) { stop.Add(feed.Rtsp); feed.Rtsp = null; }
                 if (feed.Jpeg is not null) { stop.Add(feed.Jpeg); feed.Jpeg = null; }
                 feed.Frame = null;
                 feed.GotFrame = false;
                 feed.Generation++;
-                feed.Backoff = changed ? 0 : Math.Min(MaxBackoffMs, feed.Backoff == 0 ? 2000 : feed.Backoff * 2);
+                feed.Backoff = Math.Min(MaxBackoffMs, feed.Backoff == 0 ? 2000 : feed.Backoff * 2);
                 feed.RetryAt = now + feed.Backoff;
                 feed.State = StateOf(feed);
             }
@@ -219,6 +226,7 @@ public sealed class BambuCamera : IDisposable
         feed.StartedAt = now;
         feed.GotFrame = false;
         feed.Winner = "";
+        feed.RtspEnded = false;
         var generation = ++feed.Generation;
         var f = feed;
         // Both kinds of printer are tried: the first stream with a picture wins, and the other one is closed then.
@@ -232,26 +240,23 @@ public sealed class BambuCamera : IDisposable
             feed.Jpeg = null;
             _log.LogWarning("bambu camera {Name}: cannot reach the printer's camera: {Msg}", feed.Printer.Name, ex.Message);
         }
-        // The printer says whether it serves a stream at all: "disable" means LAN Mode Liveview is off on it, so there
-        // is no RTSP stream to pull. The A1 and P1 series say nothing: their camera is on port 6000.
-        if (Hint(feed) == "disable")
-        {
-            feed.RtspState = "liveview";
-            feed.Rtsp = null;
-        }
+        // The RTSP stream is always tried: the printer's own answer about it says more about the reason than the
+        // stream's own errors do, but it must not decide whether there is a stream to pull - the answer can be an
+        // old one, and a printer that serves a stream would then be shown nothing.
+        var ffmpeg = _findFfmpeg();
+        if (ffmpeg is null) feed.NoFfmpeg = true;
         else
         {
-            var ffmpeg = _findFfmpeg();
-            if (ffmpeg is null) feed.NoFfmpeg = true;
-            else
+            try
             {
-                try { feed.Rtsp = _launch(ffmpeg, Arguments(feed.Url, feed.Fps), jpeg => OnFrame(f, generation, "rtsp", jpeg)); }
-                catch (Exception ex)
-                {
-                    feed.RtspState = "no-ffmpeg";
-                    feed.Rtsp = null;
-                    _log.LogWarning("bambu camera {Name}: cannot start ffmpeg: {Msg}", feed.Printer.Name, ex.Message);
-                }
+                feed.Rtsp = _launch(ffmpeg, Arguments(feed.Url, feed.Fps), jpeg => OnFrame(f, generation, "rtsp", jpeg));
+                _log.LogInformation("bambu camera {Name}: pulling the stream", feed.Printer.Name);
+            }
+            catch (Exception ex)
+            {
+                feed.RtspState = "no-ffmpeg";
+                feed.Rtsp = null;
+                _log.LogWarning("bambu camera {Name}: cannot start ffmpeg: {Msg}", feed.Printer.Name, ex.Message);
             }
         }
         feed.State = StateOf(feed);
@@ -285,12 +290,14 @@ public sealed class BambuCamera : IDisposable
     }
 
     /// <summary>The state the phone shows: the picture, or the most telling of what the streams said.</summary>
-    private static string StateOf(Feed feed)
+    private string StateOf(Feed feed)
     {
         if (feed.Frame is not null) return "live";
         var states = new List<string>();
         if (feed.RtspState != "") states.Add(feed.RtspState);
         if (feed.JpegState != "") states.Add(feed.JpegState);
+        // the printer says it serves no stream ("disable"): that says more than a refused connection does
+        if (Hint(feed) == "disable") states.Add("liveview");
         // ffmpeg is missing and the other way did not work either: that is the likelier reason
         if (feed.NoFfmpeg && states.Count > 0 && states.TrueForAll(s => s == "unreachable")) states.Add("no-ffmpeg");
         if (states.Count == 0) return "starting";

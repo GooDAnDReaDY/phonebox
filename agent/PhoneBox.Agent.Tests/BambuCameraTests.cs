@@ -294,30 +294,32 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
-    public void APrinterThatSaysItServesNoStreamIsNotPulled()
+    public void APrinterThatSaysItServesNoStreamIsToldSo()
     {
         var (camera, runs, _) = Make(Store(), cameraStream: _ => "disable");
         using var _ = camera;
         var answer = camera.Frame(null, "p/w", "X2D");
         Assert.Equal(503, answer.Status);
-        Assert.Empty(runs); // no ffmpeg for a printer that says it serves no stream
+        // the stream is pulled anyway: the printer's answer can be an old one
+        Assert.Single(runs);
         // and the widget is told the camera is off on the printer
         Assert.Equal("liveview", camera.Frame(null, "p/w", "X2D").State);
     }
 
     [Fact]
-    public void TheStreamIsPulledAsSoonAsThePrinterSaysItServesOne()
+    public void ThePrinterChangingItsMindIsNoticed()
     {
         var hint = "disable";
         var (camera, runs, _) = Make(Store(), cameraStream: _ => hint);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
-        Assert.Empty(runs);
-        // the user turns LAN Mode Liveview on and the printer says so: the stream is pulled at once
+        Assert.Equal("liveview", camera.Frame(null, "p/w", "X2D").State);
+        // the user turns LAN Mode Liveview on and the printer says so: the widget is no longer told the camera is off
         hint = "rtsps://192.168.1.20:322/streaming/live/1";
         camera.Tick();
-        camera.Frame(null, "p/w", "X2D");
-        Assert.Single(runs);
+        Assert.NotEqual("liveview", camera.Frame(null, "p/w", "X2D").State);
+        // and the stream that runs is not stopped for it
+        Assert.False(Assert.Single(runs).Run.Disposed);
     }
 
     [Fact]

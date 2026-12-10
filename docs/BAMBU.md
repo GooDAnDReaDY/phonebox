@@ -107,9 +107,11 @@ Two things have to be in place:
 
 The agent does not guess what a printer serves: the printer says so itself in its report. The X1, H2, P2S and X2D
 series report the address of their stream, and "disable" while LAN Mode Liveview is off - the widget then says that the
-camera is off on the printer, and the stream is pulled again as soon as the printer reports one. The A1 and P1 series
-say nothing about a stream, as their camera is on port 6000; on the other series that port answers with a refusal,
-which the agent takes as "no camera here" and not as a picture.
+camera is off on the printer, instead of showing the printer as out of reach. The A1 and P1 series say nothing about a
+stream, as their camera is on port 6000; on the other series that port answers with a refusal, which the agent takes
+as "no camera here" and not as a picture. The stream is pulled either way: the printer's answer says more about the
+reason than the stream's own errors do, but it must not decide whether there is a stream to pull - the answer can be
+an old one.
 
 The agent pulls the stream from the printer itself, over the local network (port 322 or 6000, TLS), with the LAN
 access code from the settings, and sends the phone the pictures. The address and the code stay on the computer, and
