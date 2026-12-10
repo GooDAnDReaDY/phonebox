@@ -96,6 +96,13 @@ has a camera and serves it on the local network: the **X1, X1C, X1E, H2, P2S and
 322) and the **A1, A1 mini, P1S and P1P** series (JPEG pictures on port 6000). The agent tries both and the first one
 with a picture wins, so the widget does not have to know the kind of printer.
 
+The camera belongs to one printer: the widget's **Printer name** has to name it. A widget that shows every printer (an
+empty **Printer name**) shows no camera, and the agent serves only the printer the widget names - another printer's
+camera is never pulled, and its access code never goes to a stream. The printer's address is resolved and checked
+against your local network before anything at all is sent to it, the same way the printer's own connection does it. The
+stream runs at the live rate, so a snapshot widget and a live widget of the same printer share one stream, and it is
+started again when no picture comes for a while (a handshake that hangs does not keep the camera off for ever).
+
 Two things have to be in place:
 
 - On the printer, turn on **LAN Mode Liveview** (**Settings › Network**, or **Settings › LAN-only** on an H2). Without it
@@ -119,8 +126,8 @@ nothing of the stream goes to Bambu's cloud. The printer's certificate is its ow
 checked against it; the MQTT connection to the same printer is pinned to the certificate that was read in **Settings ›
 General › Bambu Lab printers**.
 
-The stream is pulled only while the widget is on an enabled page and its **Camera** option is on; a few seconds after the
-last request it is closed, so the printer is not busy with it when nobody looks.
+The stream is pulled only while the widget is on an enabled page and its **Camera** option is on; about thirty seconds
+after the last request it is closed, so the printer is not busy with it when nobody looks.
 
 ## The status
 

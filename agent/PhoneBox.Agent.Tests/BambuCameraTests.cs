@@ -35,14 +35,22 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     /// <summary>The settings: a printer on the local network and, unless it is left out, a Bambu widget on an enabled page.</summary>
-    private ConfigStore Store(string camera = "snapshot", bool pageEnabled = true, string? code = Code)
+    private ConfigStore Store(string camera = "snapshot", bool pageEnabled = true, string? code = Code, string host = Host,
+        string widgetPrinter = "X2D", bool withLive = false)
     {
+        var live = withLive ? @",{""id"":""l"",""type"":""bambu"",""x"":0,""y"":4,""w"":4,""h"":3,""options"":{""camera"":""live"",""printer"":""X2D""}}" : "";
         File.WriteAllText(_path, $$$"""
-            {"bambu":{"enabled":true,"printers":[{"name":"X2D","host":"{{{Host}}}","serial":"{{{Serial}}}","accessCode":"{{{code ?? ""}}}"}]},
-             "pages":[{"id":"p","title":"P","enabled":{{{(pageEnabled ? "true" : "false")}}},"widgets":[{"id":"w","type":"bambu","x":0,"y":0,"w":4,"h":3,"options":{"camera":"{{{camera}}}"}}]},
+            {"bambu":{"enabled":true,"printers":[{"name":"X2D","host":"{{{host}}}","serial":"{{{Serial}}}","accessCode":"{{{code ?? ""}}}"}]},
+             "pages":[{"id":"p","title":"P","enabled":{{{(pageEnabled ? "true" : "false")}}},"widgets":[{"id":"w","type":"bambu","x":0,"y":0,"w":4,"h":3,"options":{"camera":"{{{camera}}}","printer":"{{{widgetPrinter}}}"}}{{{live}}}]},
                       {"id":"q","title":"Q","widgets":[{"id":"c","type":"clock","x":0,"y":0,"w":4,"h":3}]}]}
             """);
         return new ConfigStore(_path);
+    }
+
+    /// <summary>Waits until the agent has started its streams: the printer's address is checked first, so it takes a moment.</summary>
+    private static async Task WaitForRuns(List<(FakeRun Run, Action<byte[]> Frame, string[] Args)> runs, int count)
+    {
+        for (var i = 0; i < 200 && runs.Count < count; i++) await Task.Delay(25);
     }
 
     private sealed class FakeRun : ICameraRun
@@ -53,7 +61,7 @@ public sealed class BambuCameraTests : IDisposable
         public void Dispose() => Disposed = true;
     }
 
-    private (BambuCamera Camera, List<(FakeRun Run, Action<byte[]> Frame, string[] Args)> Runs, Action<int> Advance) Make(ConfigStore store, string? ffmpeg = "ffmpeg", Func<string?, string?>? cameraStream = null)
+    private (BambuCamera Camera, List<(FakeRun Run, Action<byte[]> Frame, string[] Args)> Runs, Action<int> Advance) Make(ConfigStore store, string? ffmpeg = "ffmpeg", Func<string?, string?>? cameraStream = null, BambuCamera.Resolver? resolve = null)
     {
         var runs = new List<(FakeRun, Action<byte[]>, string[])>();
         long now = 1_000_000;
@@ -62,7 +70,7 @@ public sealed class BambuCameraTests : IDisposable
             var r = new FakeRun();
             runs.Add((r, onFrame, args));
             return r;
-        }, () => now, () => ffmpeg, timer: false, cameraStream: cameraStream);
+        }, () => now, () => ffmpeg, timer: false, cameraStream: cameraStream, resolve: resolve);
         return (camera, runs, ms => now += ms);
     }
 
@@ -125,12 +133,13 @@ public sealed class BambuCameraTests : IDisposable
     // ---------------------------------------------------------------- the pictures
 
     [Fact]
-    public void ABambuWidgetWithItsCameraOnGetsThePicture()
+    public async Task ABambuWidgetWithItsCameraOnGetsThePicture()
     {
         var (camera, runs, _) = Make(Store());
         using var _ = camera;
         var first = camera.Frame(null, "p/w", "X2D");
         Assert.Equal((503, "starting"), (first.Status, first.State));
+        await WaitForRuns(runs, 1);
         var (run, frame, args) = Assert.Single(runs);
         Assert.Contains($"rtsps://bblp:{Code}@{Host}:322/streaming/live/1", args);
         frame(Jpeg(1));
@@ -149,11 +158,16 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
-    public void TheLiveViewPullsMorePicturesThanASnapshot()
+    public async Task ASnapshotAndALiveWidgetShareOneStream()
     {
-        var (camera, runs, _) = Make(Store("live"));
+        var (camera, runs, _) = Make(Store("snapshot", withLive: true));
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        // the live widget asks for the same printer: the stream that runs is not started again
+        camera.Frame(null, "p/l", "X2D");
+        await Task.Delay(100);
+        Assert.Single(runs);
         Assert.Contains("fps=3", string.Join(' ', Assert.Single(runs).Args));
     }
 
@@ -169,6 +183,93 @@ public sealed class BambuCameraTests : IDisposable
         var answer = camera.Frame(null, widget, printer);
         Assert.Equal((status, state), (answer.Status, answer.State));
         Assert.Empty(runs); // no stream is pulled for a widget that may not have one
+    }
+
+    [Fact]
+    public async Task OnlyThePrinterTheWidgetNamesIsServed()
+    {
+        var (camera, runs, _) = Make(Store());
+        using var _ = camera;
+        // another printer's camera is not served, and nothing is pulled for it
+        var other = camera.Frame(null, "p/w", "Y2D");
+        Assert.Equal((404, "notFound"), (other.Status, other.State));
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        Assert.Single(runs);
+        // the stream goes to the printer the widget names
+        Assert.Contains($"{Host}:322", string.Join(' ', Assert.Single(runs).Args));
+    }
+
+    [Fact]
+    public async Task AWidgetThatNamesNoPrinterHasNoCamera()
+    {
+        var (camera, runs, _) = Make(Store(widgetPrinter: ""));
+        using var _ = camera;
+        var answer = camera.Frame(null, "p/w", "X2D");
+        Assert.Equal((404, "notFound"), (answer.Status, answer.State));
+        await Task.Delay(100);
+        Assert.Empty(runs);
+    }
+
+    [Fact]
+    public void ACameraOptionThatIsNeitherSnapshotNorLiveIsOff()
+    {
+        var (camera, runs, _) = Make(Store("movie"));
+        using var _ = camera;
+        var answer = camera.Frame(null, "p/w", "X2D");
+        Assert.Equal((404, "off"), (answer.Status, answer.State));
+        Assert.Empty(runs);
+    }
+
+    [Fact]
+    public async Task APrinterOutsideTheLocalNetworkIsNeverSentTheAccessCode()
+    {
+        // the printer's name resolves to an address on the internet: the camera is refused
+        var (camera, runs, _) = Make(Store(), resolve: (_, _) => Task.FromException<BambuPrinter>(new MqttFailure("notLocal")));
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        // the address is checked before anything is sent: the printer is never asked for anything
+        var state = "";
+        for (var i = 0; i < 100 && state != "notLocal"; i++)
+        {
+            state = camera.Frame(null, "p/w", "X2D").State;
+            if (state == "notLocal") break;
+            await Task.Delay(25);
+        }
+        Assert.Equal("notLocal", state);
+        Assert.Empty(runs);
+    }
+
+    [Fact]
+    public void TheCameraKeepsRunningLongerThanTheSnapshotInterval()
+    {
+        // the phone asks for a picture every ten seconds: the stream has to outlive that
+        Assert.True(BambuCamera.KeepMs > 10_000);
+    }
+
+    [Fact]
+    public void APictureIsNotBiggerThanFourMegabytes()
+    {
+        Assert.Equal(4 * 1024 * 1024, BambuJpegStream.MaxPictureBytes);
+    }
+
+    [Fact]
+    public async Task AStreamThatBringsNoPictureIsTriedAgain()
+    {
+        var (camera, runs, advance) = Make(Store());
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        var first = Assert.Single(runs).Run;
+        // the handshake hangs: no picture comes
+        advance((int)BambuCamera.FirstFrameMs + 1000);
+        camera.Tick();
+        Assert.True(first.Disposed);
+        // and the stream is started again after the wait
+        advance(3000);
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 2);
+        Assert.Equal(2, runs.Count);
     }
 
     [Fact]
@@ -192,17 +293,19 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
-    public void TheStreamStopsAFewSecondsAfterTheLastRequest()
+    public async Task TheStreamStopsAFewSecondsAfterTheLastRequest()
     {
         var (camera, runs, advance) = Make(Store());
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
         var run = Assert.Single(runs).Run;
         advance((int)BambuCamera.KeepMs + 1000);
         camera.Tick();
         Assert.True(run.Disposed);
         // and a new request starts it again
         camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 2);
         Assert.Equal(2, runs.Count);
     }
 
@@ -294,25 +397,27 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
-    public void APrinterThatSaysItServesNoStreamIsToldSo()
+    public async Task APrinterThatSaysItServesNoStreamIsToldSo()
     {
         var (camera, runs, _) = Make(Store(), cameraStream: _ => "disable");
         using var _ = camera;
         var answer = camera.Frame(null, "p/w", "X2D");
         Assert.Equal(503, answer.Status);
         // the stream is pulled anyway: the printer's answer can be an old one
+        await WaitForRuns(runs, 1);
         Assert.Single(runs);
         // and the widget is told the camera is off on the printer
         Assert.Equal("liveview", camera.Frame(null, "p/w", "X2D").State);
     }
 
     [Fact]
-    public void ThePrinterChangingItsMindIsNoticed()
+    public async Task ThePrinterChangingItsMindIsNoticed()
     {
         var hint = "disable";
         var (camera, runs, _) = Make(Store(), cameraStream: _ => hint);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
         Assert.Equal("liveview", camera.Frame(null, "p/w", "X2D").State);
         // the user turns LAN Mode Liveview on and the printer says so: the widget is no longer told the camera is off
         hint = "rtsps://192.168.1.20:322/streaming/live/1";
@@ -323,12 +428,13 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
-    public void APrinterThatSaysNothingIsTriedBothWays()
+    public async Task APrinterThatSaysNothingIsTriedBothWays()
     {
         // the A1 and P1 series say nothing about a stream: their camera is on port 6000
         var (camera, runs, _) = Make(Store(), cameraStream: _ => null);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
         Assert.Single(runs);
         Assert.Equal("starting", camera.Frame(null, "p/w", "X2D").State);
     }

@@ -27,6 +27,8 @@ const CAM_STATE = {
   busy: 'w.camera.busy',
   config: 'w.bambu.err.config',
   notFound: 'w.bambu.notFound',
+  dns: 'w.bambu.err.network',
+  notLocal: 'w.bambu.err.notLocal',
 };
 
 /** The finish time: the clock time, with the weekday when it is not today. */
@@ -81,7 +83,9 @@ W.bambu = {
     let data = null, failed = false, lastKey = '';
     // the camera's mode: off (no camera), snapshot (a picture now and then) or live (a few pictures a second)
     const mode = String(o.camera || 'off');
-    const on = mode === 'snapshot' || mode === 'live';
+    // the camera belongs to the printer the widget names: a widget that shows every printer shows no camera
+    const named = String(o.printer || '').trim();
+    const on = (mode === 'snapshot' || mode === 'live') && named.length > 0;
     const gap = mode === 'live' ? 600 : 10000;
     const wkey = encodeURIComponent(`${page.id}/${w.id}`);
     const cams = new Map(); // each printer's camera: the picture, its note and the picture's address
@@ -106,9 +110,12 @@ W.bambu = {
       && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
 
     const pull = async (name, c) => {
+      // the request is given a deadline: a printer that answers nothing must not hold the loop for ever
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
       try {
         const r = await fetch(`${API}/bambu/camera?widget=${wkey}&printer=${encodeURIComponent(name)}&fresh=${c.url ? '0' : '1'}`,
-          { cache: 'no-store', headers: PANEL_HEADERS });
+          { cache: 'no-store', headers: PANEL_HEADERS, signal: ctrl.signal });
         if (r.status === 204) return; // the agent has nothing newer than the picture on the screen
         if (r.ok) {
           const url = URL.createObjectURL(await r.blob());
@@ -134,7 +141,7 @@ W.bambu = {
         c.img.classList.remove('on');
         c.note.textContent = t('w.offline');
         c.note.hidden = false;
-      }
+      } finally { clearTimeout(timer); }
     };
 
     const loop = async () => {

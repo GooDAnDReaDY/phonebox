@@ -1170,8 +1170,13 @@
       const c = await config();
       const w = panelWidget(c, q.get('widget'), 'bambu');
       if (!w) return json({ error: "this Bambu widget isn't on an enabled page of this phone" }, 404);
-      if (String(w.options?.camera || 'off') === 'off') return json({ state: 'off' }, 404);
-      const name = String(q.get('printer') || 'Printer');
+      // only the two camera modes, and only the printer the widget names
+      const mode = String(w.options?.camera || 'off').trim().toLowerCase();
+      if (mode !== 'snapshot' && mode !== 'live') return json({ state: 'off' }, 404);
+      const named = String(w.options?.printer || '').trim();
+      const asked = String(q.get('printer') || '').trim();
+      if (!named || (asked && asked.toLowerCase() !== named.toLowerCase())) return json({ state: 'notFound' }, 404);
+      const name = named;
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
         + '<stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>'
         + '<rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="80" r="34" fill="none" stroke="#2dd4bf" stroke-width="6"/>'

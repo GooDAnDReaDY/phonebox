@@ -14,20 +14,28 @@ async function open(page, cfg) {
     localStorage.setItem('pb-demo-config', JSON.stringify(c));
   }, cfg);
   await page.reload();
+  // the panel starts in night mode when the clock is in the night hours, and no camera is pulled then
+  await page.waitForFunction(() => !document.body.classList.contains('night'), null, { timeout: 20000 }).catch(() => {});
 }
 
 const cards = (page) => page.locator('.w-bambu .bb-card');
 const pictures = (page) => page.locator('.w-bambu .bb-cam img');
 
-test('with the camera on, every printer gets its picture', async ({ page }) => {
-  await open(page, config({ camera: 'snapshot' }));
-  await expect(cards(page)).toHaveCount(2);
-  await expect(pictures(page)).toHaveCount(2);
+test('with the camera on, the printer the widget names gets its picture', async ({ page }) => {
+  await open(page, config({ camera: 'snapshot', printer: 'X2D' }));
+  await expect(cards(page)).toHaveCount(1);
+  await expect(pictures(page)).toHaveCount(1);
   // the picture the demo draws is decoded and shown
-  await expect(pictures(page).first()).toHaveAttribute('src', /^blob:/);
-  await expect(pictures(page).first()).toHaveClass(/on/);
+  await expect(pictures(page).first()).toHaveAttribute('src', /^blob:/, { timeout: 20000 });
+  await expect(pictures(page).first()).toHaveClass(/on/, { timeout: 20000 });
   // and nothing is said about it
   await expect(page.locator('.w-bambu .bb-cam-note:visible')).toHaveCount(0);
+});
+
+test('a widget that names no printer shows no camera', async ({ page }) => {
+  await open(page, config({ camera: 'snapshot' }));
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.locator('.w-bambu .bb-cam')).toHaveCount(0);
 });
 
 test('the camera is off by default', async ({ page }) => {
@@ -47,8 +55,9 @@ test('the widget asks the agent for the picture of each printer', async ({ page 
     };
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => (demo ? wrapped : native), set: (f) => { demo = f; } });
   });
-  await open(page, config({ camera: 'live' }));
-  await expect(pictures(page)).toHaveCount(2);
+  await open(page, config({ camera: 'live', printer: 'X2D' }));
+  await expect(pictures(page)).toHaveCount(1, { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() => (window.__bambuCam || []).length), { timeout: 20000 }).toBeGreaterThan(0);
   const asked = await page.evaluate(() => window.__bambuCam || []);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked[0]).toContain('printer=X2D');
@@ -67,14 +76,14 @@ test('a state instead of a picture is shown as its own line', async ({ page }) =
     };
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => (demo ? wrapped : native), set: (f) => { demo = f; } });
   });
-  await open(page, config({ camera: 'snapshot' }));
+  await open(page, config({ camera: 'snapshot', printer: 'X2D' }));
   const note = page.locator('.w-bambu .bb-cam-note').first();
-  await expect(note).toBeVisible();
+  await expect(note).toBeVisible({ timeout: 20000 });
   await expect(note).toHaveText("The printer's camera is off. Turn on LAN Mode Liveview on the printer (Settings › Network).");
 });
 
 test('it speaks the panel language', async ({ page }) => {
-  await open(page, config({ camera: 'snapshot' }, { language: 'de' }));
+  await open(page, config({ camera: 'snapshot', printer: 'X2D' }, { language: 'de' }));
   await expect(cards(page).nth(0).locator('.bb-status')).toHaveText('Druckt · 42%');
-  await expect(pictures(page)).toHaveCount(2);
+  await expect(pictures(page)).toHaveCount(1);
 });
