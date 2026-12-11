@@ -273,6 +273,68 @@ public sealed class BambuCameraTests : IDisposable
     }
 
     [Fact]
+    public async Task AFeedThatWaitsForItsRetryIsTriedAgain()
+    {
+        var (camera, runs, advance) = Make(Store());
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        // the handshake hangs: no picture comes
+        advance((int)BambuCamera.FirstFrameMs + 1000);
+        camera.Tick();
+        // the feed waits for its next try: the timer must not push that moment further away
+        for (var i = 0; i < 5; i++) { advance(1000); camera.Tick(); }
+        // and the stream is started again after the wait
+        advance(3000);
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 2);
+        Assert.Equal(2, runs.Count);
+    }
+
+    [Fact]
+    public async Task ALateAddressCheckDoesNotStartAStreamNobodyStops()
+    {
+        // the address is checked first, and that check takes its time
+        var gate = new TaskCompletionSource<BambuPrinter>();
+        var (camera, runs, advance) = Make(Store(), resolve: async (_, _) => await gate.Task);
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        await Task.Delay(50);
+        // nobody wants the camera any more: the feed is gone
+        advance((int)BambuCamera.KeepMs + 1000);
+        camera.Tick();
+        // the check ends after that: no stream may be started for a feed that is gone
+        gate.SetResult(new BambuPrinter { Name = "X2D", Host = Host, Serial = Serial, AccessCode = Code });
+        await Task.Delay(200);
+        Assert.Empty(runs);
+    }
+
+    [Fact]
+    public async Task APrinterThatChangedItsAddressDoesNotStartTheOldStream()
+    {
+        var gate = new TaskCompletionSource<BambuPrinter>();
+        var calls = 0;
+        var (camera, runs, advance) = Make(Store(), resolve: async (printer, _) =>
+        {
+            if (Interlocked.Increment(ref calls) == 1) return await gate.Task;
+            return printer;
+        });
+        using var _ = camera;
+        // the first address is checked, and that check takes its time
+        camera.Frame(null, "p/w", "X2D");
+        await Task.Delay(50);
+        // the printer gets another address: the old feed is gone and a new one is started
+        Store(host: "127.0.0.2");
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        Assert.Contains("127.0.0.2", string.Join(' ', Assert.Single(runs).Args));
+        // the late check of the old address must not start a second stream
+        gate.SetResult(new BambuPrinter { Name = "X2D", Host = Host, Serial = Serial, AccessCode = Code });
+        await Task.Delay(200);
+        Assert.Single(runs);
+    }
+
+    [Fact]
     public void APrinterWithoutAnAccessCodeHasNoStream()
     {
         var (camera, runs, _) = Make(Store(code: null));

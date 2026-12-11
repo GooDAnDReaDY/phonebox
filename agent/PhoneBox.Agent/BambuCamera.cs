@@ -158,6 +158,8 @@ public sealed class BambuCamera : IDisposable
                 {
                     if (old.Rtsp is not null) stale.Add(old.Rtsp);
                     if (old.Jpeg is not null) stale.Add(old.Jpeg);
+                    // the feed is gone: a late address check must not start a stream nobody stops
+                    old.Generation++;
                     _feeds.Remove(name);
                 }
                 if (!_feeds.TryGetValue(name, out var feed))
@@ -202,6 +204,8 @@ public sealed class BambuCamera : IDisposable
                     if (feed.Jpeg is not null) stop.Add(feed.Jpeg);
                     feed.Rtsp = feed.Jpeg = null;
                     _log.LogInformation("bambu camera {Name}: stopped (not on screen)", feed.Printer.Name);
+                    // the feed is gone: a late address check must not start a stream nobody stops
+                    feed.Generation++;
                     _feeds.Remove(name);
                     continue;
                 }
@@ -249,6 +253,9 @@ public sealed class BambuCamera : IDisposable
                 // does not keep the camera off for ever.
                 var stale = feed.GotFrame ? now - feed.FrameAt > StallMs : now - feed.StartedAt > FirstFrameMs;
                 if (running && !stale) { feed.State = StateOf(feed); continue; }
+                // A feed that waits for its next try keeps its moment: the retry is scheduled only when an attempt
+                // has really ended, or the camera would never be tried again while it is on screen.
+                if (feed.Rtsp is null && feed.Jpeg is null) { feed.State = StateOf(feed); continue; }
                 // nothing came (or it came and stopped): both streams are closed and tried again after a wait
                 if (feed.Rtsp is not null) { stop.Add(feed.Rtsp); feed.Rtsp = null; }
                 if (feed.Jpeg is not null) { stop.Add(feed.Jpeg); feed.Jpeg = null; }
@@ -451,6 +458,8 @@ public sealed class BambuCamera : IDisposable
         {
             _disposed = true;
             stop = _feeds.Values.SelectMany(f => new[] { f.Rtsp, f.Jpeg }).OfType<ICameraRun>().ToList();
+            // the feeds are gone: a late address check must not start a stream nobody stops
+            foreach (var f in _feeds.Values) f.Generation++;
             _feeds.Clear();
         }
         _timer.Dispose();
