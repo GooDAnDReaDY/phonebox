@@ -621,7 +621,7 @@ class AgentLink(private val context: Context) {
         if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
         if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
         // A workflow or service restart can take longer than a state poll.
-        c.readTimeout = if (controlPost) 30000 else readTimeout
+        c.readTimeout = postReadTimeout(c.url.path, readTimeout, controlPost)
         c.useCaches = false
         if (method == "POST") {
             c.doOutput = true
@@ -1016,8 +1016,15 @@ class AgentLink(private val context: Context) {
         const val STREAM_READ_TIMEOUT = 8000
         /** A request without a deadline of its own: most answers take milliseconds. */
         const val REQUEST_READ_TIMEOUT = 4000
-        /** The longest wait a panel request can ask for (see [panelReadTimeout]). */
+        /** The longest wait an ordinary panel request can ask for (see [panelReadTimeout]). */
         const val MAX_REQUEST_READ_TIMEOUT = 20_000
+        /** Home Assistant voice requests give the widget 40 seconds to receive the complete response. */
+        const val VOICE_REQUEST_READ_TIMEOUT = 40_000
+
+        internal fun postReadTimeout(path: String, readTimeout: Int, controlPost: Boolean): Int {
+            val voice = path.substringBefore('?') == "/api/conversation/process"
+            return if (voice) readTimeout else if (controlPost) 30000 else readTimeout
+        }
 
         /**
          * The read timeout for a panel request: the deadline its `api()` call gives itself (X-PhoneBox-Timeout, in
@@ -1073,8 +1080,12 @@ class AgentLink(private val context: Context) {
         internal fun networkKey(links: List<LanLink>): String =
             links.map { "${it.address.hostAddress}/${it.prefixLength}" }.sorted().joinToString(",")
 
-        fun panelReadTimeout(header: String?): Int =
-            header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, MAX_REQUEST_READ_TIMEOUT) ?: REQUEST_READ_TIMEOUT
+        fun panelReadTimeout(header: String?, pathAndQuery: String? = null): Int {
+            val voice = pathAndQuery?.substringBefore('?') == "/api/conversation/process"
+            val maximum = if (voice) VOICE_REQUEST_READ_TIMEOUT else MAX_REQUEST_READ_TIMEOUT
+            return header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, maximum)
+                ?: if (voice) VOICE_REQUEST_READ_TIMEOUT else REQUEST_READ_TIMEOUT
+        }
         /** The paired computers' preferences. Each AgentLink reads them once, so the clipboard service watches them for changes. */
         const val PAIRING_PREFS = "pairing"
     }

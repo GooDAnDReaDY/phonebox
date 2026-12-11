@@ -165,7 +165,11 @@
     return shown.length ? shown : null;
   }
   function publicConfig(c) {
-    const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
+    const options = (w) => w.type === 'command'
+      ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
+      : w.type === 'ha-voice'
+        ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => ['control', 'language', 'offline', 'tts'].includes(k)))
+        : w.options ?? null;
     return {
       weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
@@ -1375,6 +1379,24 @@
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+    }
+    if (path === '/api/conversation/process' && method === 'POST') {
+      const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
+      if (!w)
+        return json({ error: 'the Home Assistant voice widget is not enabled', errorCode: 'widgetDisabled' }, 403);
+      if (w.options?.control !== true)
+        return json({ error: 'voice control is turned off', errorCode: 'widgetDisabled' }, 403);
+      const cleanText = (value) => {
+        if (typeof value !== 'string') return '';
+        return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
+          .split(/\s+/).filter(Boolean).join(' ');
+      };
+      let requestBody = null;
+      try { requestBody = typeof body === 'string' ? JSON.parse(body) : body; } catch (_) {}
+      const recognized = cleanText(requestBody?.text || '');
+      if (!recognized) return json({ error: 'nothing was recognized', errorCode: 'nothingRecognized' }, 400);
+      if (recognized.length > 1000) return json({ error: 'the text is too long', errorCode: 'textTooLong' }, 413);
+      return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
     }
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)

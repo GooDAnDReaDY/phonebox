@@ -22,7 +22,7 @@
          notice is tapped, with the APK the agent checked; Android asks the user to allow it and to confirm each install -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
+    <!-- Android 11+: the speech recognizer and optional text-to-speech engine have to be visible to the app -->
     <queries>
         <!-- the apps that can be switched on for the Mac (launchable apps only; no all-packages permission) -->
         <intent>
@@ -31,6 +31,9 @@
         </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 

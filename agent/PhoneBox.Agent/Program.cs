@@ -991,6 +991,21 @@ app.MapPost("/api/dictate", async (string? widget, string? text, string? key, st
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
 
+// Home Assistant voice conversation (widget): the phone sends recognized text, and the Agent forwards it to this user's
+// Home Assistant conversation API while keeping the HA URL and token here. Only bounded spoken reply text is returned.
+app.MapPost("/api/conversation/process", async (string? widget, HttpRequest req, HomeAssistant ha, CancellationToken ct) =>
+{
+    var read = await Program.ReadHomeAssistantVoiceRequestAsync(req, ct);
+    if (read.Status == 415) return Results.StatusCode(415);
+    if (read.Status == 400) return Results.Json(new { error = "invalid request", errorCode = "invalidRequest" }, statusCode: 400);
+    var body = read.Body;
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    var result = await ha.ProcessVoiceAsync(device, widget, body?.Text, ct);
+    return result.Error is null
+        ? Results.Ok(new { ok = true, reply = result.Reply })
+        : Results.Json(new { error = result.Error, errorCode = result.ErrorCode, status = result.Status }, statusCode: result.Status);
+});
+
 // App console (widget): the focused app's profile (labels only) and its keys, by profile id and slot.
 app.MapGet("/api/console", (string? widget, HttpRequest req, AppConsole console) =>
 {
@@ -1829,8 +1844,40 @@ static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 /// <summary>Body of POST /api/pair/claim.</summary>
 internal sealed record PairClaim(string? Code);
 
+/// <summary>Body of POST /api/conversation/process.</summary>
+internal sealed record HomeAssistantVoiceRequest(string? Text);
+
 public partial class Program
 {
+    internal static bool IsHomeAssistantVoiceJsonContentType(string? contentType)
+    {
+        if (string.IsNullOrWhiteSpace(contentType)) return false;
+        var mediaType = contentType.Split(';', 2)[0].Trim();
+        return mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+            || (mediaType.StartsWith("application/", StringComparison.OrdinalIgnoreCase)
+                && mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static async Task<(int Status, HomeAssistantVoiceRequest? Body)> ReadHomeAssistantVoiceRequestAsync(
+        HttpRequest req, CancellationToken ct)
+    {
+        if (!IsHomeAssistantVoiceJsonContentType(req.ContentType))
+            return (415, null);
+        try
+        {
+            var body = await req.ReadFromJsonAsync<HomeAssistantVoiceRequest>(cancellationToken: ct);
+            return (200, body);
+        }
+        catch (JsonException)
+        {
+            return (400, null);
+        }
+        catch (BadHttpRequestException)
+        {
+            return (400, null);
+        }
+    }
+
     internal static bool LanPortCollidesWithLocal(string json, int localPort)
     {
         try

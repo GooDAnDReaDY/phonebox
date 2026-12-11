@@ -1,5 +1,6 @@
 import { API, PANEL_HEADERS, bridge, curPage, h, haptic, icon, pages, t, toast } from '../main.js';
 import { W } from '../registry.js';
+import { dictationErrors, dictationSessions } from './dictation-session.js';
 
 // ---------------------------------------------------------------- dictation
 // Tap the microphone, speak, and the text is typed into the app in front on the PC. The phone's own speech recognizer
@@ -8,18 +9,10 @@ import { W } from '../registry.js';
 // minute, and never while the widget is out of sight. Nothing is stored.
 
 // Each recognition session has an id from the bridge; its events go to the widget that started it, so one widget's
-// session never ends or answers another's.
-const sessions = new Map();
-window.onAndroidSpeech = (kind, text, id) => { const handler = sessions.get(id); if (handler) handler(kind, text); };
-
+// session never ends or answers another's. The map is shared with the Home Assistant voice widget.
 const MAX_CHARS = 1000; // Dictation.MaxChars on the agent
 
-const ERRORS = {
-  '1': 'w.dictate.network', '2': 'w.dictate.network', '4': 'w.dictate.network', '13': 'w.dictate.network',
-  '6': 'w.dictate.noMatch', '7': 'w.dictate.noMatch',
-  '9': 'w.dictate.permission', permission: 'w.dictate.permission', 'permission-blocked': 'w.dictate.permissionBlocked',
-  unavailable: 'w.dictate.unavailable', 'offline-unsupported': 'w.dictate.offlineUnsupported', 'offline-unavailable': 'w.dictate.network',
-};
+const ERRORS = dictationErrors;
 
 // The key row (the "Show a text field and keys" option): the names Dictation.Keys and Dictation.Mods take, nothing else.
 // A modifier holds for the next key only. Two rows of six: the modifiers, Esc, Tab and Backspace, then the arrows and a
@@ -111,7 +104,14 @@ W.dictate = {
     } else box.append(mic, said, note);
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     let watch = 0;
-    const done = () => { sessions.delete(session); session = 0; mic.classList.remove('on'); clearInterval(watch); watch = 0; };
+    const done = (utteranceId = session) => {
+      if (!utteranceId || utteranceId !== session) return;
+      dictationSessions.delete(utteranceId);
+      session = 0;
+      mic.classList.remove('on');
+      clearInterval(watch);
+      watch = 0;
+    };
     // update() reaches only widgets near the shown page and stops at night, so a session watches by itself
     const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say('w.dictate.tap'); } };
     const say = (key) => { note.textContent = key ? t(key) : ''; };
@@ -147,12 +147,12 @@ W.dictate = {
       } finally { clearTimeout(timer); }
     }
 
-    function onSpeech(kind, text) {
-      if (!alive) return;
+    function onSpeech(kind, text, utteranceId) {
+      if (!alive || utteranceId !== session) return;
       if (kind === 'ready') { said.textContent = ''; say('w.dictate.listening'); }
       else if (kind === 'partial') said.textContent = text;
       else if (kind === 'final') {
-        done();
+        done(utteranceId);
         said.textContent = text;
         if (text.trim()) send(text); else say('w.dictate.noMatch');
       } else if (kind === 'error') {
@@ -169,7 +169,7 @@ W.dictate = {
       // a session another widget runs is cancelled by the bridge, and that widget hears so through its own id
       session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
       if (!session) return;
-      sessions.set(session, onSpeech);
+      dictationSessions.set(session, onSpeech);
       watch = setInterval(guard, 500);
       mic.classList.add('on');
       said.textContent = '';

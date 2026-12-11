@@ -802,6 +802,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.tokenHint">For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security ›
           <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list.
           (Home Assistant can also push values and notifications to the panel, see Webhooks.)</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.assistantHint">To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.</p>
+        <p class="hint" style="margin:0 0 12px"><a href="https://www.home-assistant.io/voice_control/voice_remote_local_assistant/" target="_blank" rel="noopener noreferrer" data-i18n="s.ha.assistantGuide">Set up Home Assistant Assist</a></p>
         <div class="grid2">
           <div class="field"><label data-i18n="s.ha.address">Address</label><input type="text" data-bind="homeAssistant.url" placeholder="http://homeassistant.local:8123" spellcheck="false"></div>
           <div class="field"><label data-i18n="s.ha.token">Long-lived access token</label><input type="password" data-bind="homeAssistant.token" autocomplete="off"></div>
@@ -3671,11 +3673,11 @@ $('photosImmichLoad').onclick = async () => {
   finally { clearTimeout(timer); }
 };
 $('haTest').onclick = async () => {
-  $('haState').textContent = 'checking…';
+  $('haState').textContent = t('s.ha.checking');
   try {
     const r = await (await fetch('/api/ha/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.homeAssistant || {}) })).json();
     $('haState').textContent = r.result;
-  } catch (_) { $('haState').textContent = 'Could not check'; }
+  } catch (_) { $('haState').textContent = t('s.ha.checkFailed'); }
 };
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.

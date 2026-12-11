@@ -404,6 +404,8 @@ body.night #navCard, body.night #navChip { display: none; }
 /* the opened file list: a grid so every count lines up on the right however long the names are, and the toast widens
    to the widest name rather than ellipsing what the tap was meant to reveal */
 .toast.open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open .tmsg { white-space: pre-wrap; overflow: visible; text-overflow: clip; max-height: 40vh; overflow-y: auto; }
 .tchg { display: grid; gap: 1px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); text-align: start; }
 .tchg-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text); }
 .tchg-a { font-style: normal; font-size: 10px; color: var(--dim); }
@@ -2429,6 +2431,18 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .dc-mic .ico { width: 38px; height: 38px; }
 .dc-mic.on { background: var(--err, #ef4444); border-color: transparent; color: #fff; }
 html.beat-3 .dc-mic.on { opacity: .7; }
+.w.ha-voice { container-type: size; padding: 0; overflow: hidden; }
+.w.ha-voice .dc-mic.success { background: var(--ok, #22c55e); border-color: transparent; color: #fff; }
+.w.ha-voice .dc-mic.processing { opacity: .72; }
+.w.ha-voice .dc-mic { width: min(84px, 80cqw, 80cqh); height: min(84px, 80cqw, 80cqh); }
+.w.ha-voice .dc-mic .ico { width: 45%; height: 45%; }
+.w.ha-voice .dc-text { width: calc(100% - 20px); margin-inline: 10px; max-height: 28cqh; }
+.w.ha-voice .dc-note { max-height: 18cqh; overflow: hidden; }
+@container (max-height: 120px) {
+  .w.ha-voice .dc-mic { width: min(84px, 64cqw, 64cqh); height: min(84px, 64cqw, 64cqh); }
+  .w.ha-voice .dc-text { max-height: 22cqh; margin-top: 2px; font-size: 11px; }
+  .w.ha-voice .dc-note { max-height: 16cqh; margin-top: 2px; font-size: 11px; }
+}
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
