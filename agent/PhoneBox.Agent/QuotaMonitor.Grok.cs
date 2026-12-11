@@ -11,6 +11,8 @@ public sealed partial class QuotaMonitor
 
     private volatile QuotaProvider? _grok;
     private long _grokNextAt;
+    /// <summary>auth.json as last read: an unchanged file is not opened again (#1559).</summary>
+    private readonly SharedFileTextCache _grokAuthText = new();
     private int _grokFailures;
     private int _grokOffline;
     private string? _grokRefused;
@@ -53,7 +55,7 @@ public sealed partial class QuotaMonitor
         string? json = null;
         try
         {
-            if (File.Exists(GrokAuthPath)) json = await File.ReadAllTextAsync(GrokAuthPath, ct);
+            if (File.Exists(GrokAuthPath)) json = await _grokAuthText.ReadAllTextAsync(GrokAuthPath, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

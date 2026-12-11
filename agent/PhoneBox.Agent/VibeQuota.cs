@@ -75,7 +75,7 @@ internal static class VibeQuota
 
         try
         {
-            foreach (var line in File.ReadAllLines(envPath))
+            foreach (var line in SharedFile.ReadAllLines(envPath))
             {
                 var trimmed = line.Trim();
                 if (trimmed.StartsWith("#", StringComparison.Ordinal) || !trimmed.StartsWith("MISTRAL_API_KEY=", StringComparison.Ordinal))

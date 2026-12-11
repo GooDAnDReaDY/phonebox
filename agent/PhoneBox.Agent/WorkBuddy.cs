@@ -54,7 +54,7 @@ public static class WorkBuddyNames
         settled = true;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
             if (doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("workspaces", out var workspaces)
                 || workspaces.ValueKind != JsonValueKind.Object) return Empty;
@@ -189,7 +189,7 @@ public static class WorkBuddyTitles
             // file is something else's and the titles it would give are nobody's.
             if (new FileInfo(file) is { Exists: true } info && info.Length > MaxSnapshotBytes)
                 return Empty;
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
             if (doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("items", out var items)
                 || items.ValueKind != JsonValueKind.Array) return Empty;
@@ -399,7 +399,7 @@ public static class WorkBuddyTasks
             // the size is the cap on what gets parsed: a file over it is skipped unread rather than counted wrong
             if (file.Length > MaxStepBytes) continue;
             byte[] bytes;
-            try { bytes = File.ReadAllBytes(file.FullName); }
+            try { bytes = SharedFile.ReadAllBytes(file.FullName); }
             // gone between the listing and now: this read is short by one, and the next listing will not have it
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { continue; }
             // one half-written or locked file must not cost the phone the rest of the list
@@ -559,7 +559,7 @@ public static class WorkBuddyTasks
                 // A config this large is not one WorkBuddy wrote, so there is no team here to miss and no reason to
                 // come back: it is skipped the same way an oversized step file is.
                 if (!file.Exists || file.Length > MaxTeamConfigBytes) continue;
-                using var doc = JsonDocument.Parse(File.ReadAllBytes(file.FullName));
+                using var doc = JsonDocument.Parse(SharedFile.ReadAllBytes(file.FullName));
                 if (doc.RootElement.ValueKind != JsonValueKind.Object) continue;
                 if (Str(doc.RootElement, "leadSessionId") is not { Length: > 0 } lead) continue;
                 // the folder name is what WorkBuddy named the task folder after; the config's own "name" can differ

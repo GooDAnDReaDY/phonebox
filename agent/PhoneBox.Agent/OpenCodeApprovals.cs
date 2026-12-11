@@ -454,7 +454,7 @@ public sealed class OpenCodeApprovals : BackgroundService
     {
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(path));
             var r = doc.RootElement;
             var url = Str(r, "url");
             var password = Str(r, "password");

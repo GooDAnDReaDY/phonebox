@@ -211,7 +211,7 @@ public static class CursorHook
         try
         {
             if (!File.Exists(path)) return 0;
-            var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var root = JsonNode.Parse(SharedFile.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return root is JsonObject obj && obj["hooks"] is JsonObject hooks
                 ? Events.Count(ev => hooks[ev] is JsonArray list && list.Any(IsOurs))
                 : 0;

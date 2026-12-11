@@ -158,7 +158,7 @@ public sealed partial class SessionMonitor
         var map = new Dictionary<string, Dictionary<string, long>>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(storePath));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(storePath));
             // A non-object store is empty, not an error: cache the empty map like any other.
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {

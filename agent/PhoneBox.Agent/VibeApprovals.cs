@@ -292,7 +292,7 @@ public sealed class VibeApprovals : BackgroundService
     {
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(path));
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object) return null;
             if (!r.TryGetProperty("processId", out var pid) || pid.ValueKind != JsonValueKind.Number) return null;
@@ -324,7 +324,7 @@ public sealed class VibeApprovals : BackgroundService
         {
             var cache = Path.Combine(vibeHome, "whoami_cache.json");
             if (!File.Exists(cache)) return (["cli", "", "", ""], false);
-            using var doc = JsonDocument.Parse(File.ReadAllText(cache));
+            using var doc = JsonDocument.Parse(SharedFile.ReadAllText(cache));
             foreach (var p in doc.RootElement.EnumerateObject())
             {
                 var e = p.Value;

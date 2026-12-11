@@ -567,7 +567,7 @@ public static partial class ClaudeHook
     {
         try
         {
-            var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var root = JsonNode.Parse(SharedFile.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return root is JsonObject obj
                 && obj["hooks"] is JsonObject hooks
                 && Has(hooks, "PermissionRequest", endpoint)

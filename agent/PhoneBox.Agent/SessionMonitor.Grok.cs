@@ -327,7 +327,7 @@ public sealed partial class SessionMonitor
     {
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var fs = SharedFile.OpenRead(path);
             if (fs.Length > GrokMaxJsonBytes) return null;
             return JsonDocument.Parse(fs);
         }

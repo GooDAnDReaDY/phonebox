@@ -12,6 +12,14 @@
   limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
   in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
   longer shows its token on the command line, is not fixed yet.
+- **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
+  Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
+  Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
+  Windows the owner can delete the file and move a new one in while PhoneBox reads it. Before, that delete failed, and a
+  save through a temp file could leave Claude Code's renewed token behind and sign it out later. A plain rename over an
+  open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
+  changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
+  reads the settings file exclusively, so it never rewrites a half-saved one.
 
 ## 0.11.0 — 2026-12-09
 

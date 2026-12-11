@@ -86,7 +86,7 @@ public static class WorkBuddyChanges
             // same tick, and an edited record of the same length is rare but a rewritten one is not
             if (Cache.TryGetValue(path, out var hit) && hit.Ticks == ticks && hit.Length == length) return hit.Value;
             WorkChangeSummary? parsed;
-            try { parsed = Parse(File.ReadAllBytes(path)); }
+            try { parsed = Parse(SharedFile.ReadAllBytes(path)); }
             // a record being rewritten (IOException) or one this user cannot open: the row shows no summary. The stamp
             // is deliberately not cached here — a lock can clear without the file moving, so the next frame tries
             // again. Malformed JSON is different: Parse catches JsonException and answers "no summary", which IS

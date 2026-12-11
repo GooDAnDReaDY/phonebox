@@ -345,7 +345,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             AgentSession? session = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var id) || !id.TryGetInt32(out var pid) || pid <= 0)
                     continue;
@@ -882,7 +882,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             AgentSession? s = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                 var r = doc.RootElement;
                 var pid = r.TryGetProperty("pid", out var p) && p.TryGetInt32(out var pi) ? pi : 0;
                 if (pid == 0) continue;
@@ -1361,7 +1361,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     if (!File.Exists(file)) continue;
                     try
                     {
-                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                         if (!doc.RootElement.TryGetProperty("folder", out var folderEl)
                             || folderEl.ValueKind != JsonValueKind.String
                             || folderEl.GetString() is not { Length: > 0 } folder)

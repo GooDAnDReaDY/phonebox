@@ -91,6 +91,27 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnchangedSignInFileIsNotOpenedAgainAndASavedOneIs()
+    {
+        // #1559: every open is a moment Claude Code cannot rename its new sign-in over the file on Windows
+        SignIn("token-1", _t0 + 3_600_000);
+        File.SetLastWriteTimeUtc(Creds, DateTime.UtcNow.AddMinutes(-10));
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var agent = Agent();
+        await agent.ClaudeTickAsync(_t0, default);
+        await agent.ClaudeTickAsync(_t0 + 3 * Minute, default);
+        Assert.Equal(2, _api.Calls);
+        Assert.Equal(1, agent._claudeCredentialsText.Opens);
+
+        SignIn("token-2", _t0 + 3_600_000); // the same length: only the time says it was saved
+        File.SetLastWriteTimeUtc(Creds, DateTime.UtcNow.AddMinutes(-5));
+        await agent.ClaudeTickAsync(_t0 + 6 * Minute, default);
+        Assert.Equal(2, agent._claudeCredentialsText.Opens);
+        Assert.Equal(3, _api.Calls);
+        Assert.Equal("token-2", _api.LastToken);
+    }
+
+    [Fact]
     public async Task AnUnreadableSignInFileShowsAnErrorAfterASecondReadAndKeepsTheLastReading()
     {
         SignIn("token-1", _t0 + 3_600_000);

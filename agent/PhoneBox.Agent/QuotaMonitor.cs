@@ -611,6 +611,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private long _claudeRefusedAt;
     private bool _claudeAwaitingToken;  // expired, missing or refused: only the sign-in is read until it changes
     private long _claudeCredsReadAt;
+    /// <summary>The sign-in files as last read: an unchanged one is not opened again (#1559).</summary>
+    internal readonly SharedFileTextCache _claudeCredentialsText = new();
     private int _claudeUnreadable;      // sign-in files in a row that were not valid JSON
     private string? _keychainState;     // what the Keychain item held last time, so the log says it once (#994)
 
@@ -641,7 +643,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
         // Claude Code may be rewriting the file right now: try again on the next pass
         string? json = null;
-        try { if (File.Exists(CredentialsPath)) json = await File.ReadAllTextAsync(CredentialsPath, ct); }
+        try { if (File.Exists(CredentialsPath)) json = await _claudeCredentialsText.ReadAllTextAsync(CredentialsPath, ct); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         // Claude Code signed in only inside WSL (Also watch Claude Code in WSL): its sign-in there, when Windows has no
         // file or only Claude Desktop's plan without a token. A Windows sign-in with a token always comes first.
@@ -655,7 +657,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 if (distro is not null && !WslHomes.IsRunning(distro)) continue;
                 try
                 {
-                    var wslJson = await File.ReadAllTextAsync(wsl, ct);
+                    var wslJson = await _claudeCredentialsText.ReadAllTextAsync(wsl, ct);
                     if (HasCliSignIn(wslJson)) { json = wslJson; break; }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
