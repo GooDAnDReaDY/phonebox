@@ -14934,33 +14934,33 @@
   }
 
   const MEDIA_REMOTE_CATALOG = {
-    tr: "Medya kaynaklarını göster",
-    de: "Medienquellen anzeigen",
-    fr: "Afficher les sources multimédias",
-    es: "Mostrar las fuentes multimedia",
-    it: "Mostra le sorgenti multimediali",
-    pt: "Mostrar fontes multimédia",
-    "pt-BR": "Mostrar fontes de mídia",
-    ro: "Afișează sursele media",
-    nl: "Mediabronnen tonen",
-    pl: "Pokaż źródła multimediów",
-    ru: "Показывать источники медиа",
-    el: "Εμφάνιση πηγών πολυμέσων",
-    vi: "Hiện nguồn phương tiện",
-    zh: "显示媒体来源",
-    ja: "メディアソースを表示",
-    ko: "미디어 소스 표시",
-    id: "Tampilkan sumber media",
-    th: "แสดงแหล่งสื่อ",
-    uk: "Показувати джерела медіа",
-    hi: "मीडिया स्रोत दिखाएँ",
-    cs: "Zobrazit zdroje médií",
-    ar: "إظهار مصادر الوسائط",
-    "zh-Hant": "顯示媒體來源",
+    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle"],
+    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden"],
+    fr: ["Afficher les sources multimédias", "Masquer le titre du widget"],
+    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget"],
+    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget"],
+    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget"],
+    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget"],
+    ro: ["Afișează sursele media", "Ascunde titlul widgetului"],
+    nl: ["Mediabronnen tonen", "Widgettitel verbergen"],
+    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu"],
+    ru: ["Показывать источники медиа", "Скрывать заголовок виджета"],
+    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου"],
+    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích"],
+    zh: ["显示媒体来源", "隐藏小组件标题"],
+    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示"],
+    ko: ["미디어 소스 표시", "위젯 제목 숨기기"],
+    id: ["Tampilkan sumber media", "Sembunyikan judul widget"],
+    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต"],
+    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета"],
+    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ"],
+    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu"],
+    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة"],
+    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題"],
   };
-  for (const [lang, showSources] of Object.entries(MEDIA_REMOTE_CATALOG)) {
+  for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
-    Object.assign(CATALOG[lang], { 'Show media sources': showSources });
+    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
   }
 
   // Power controls: which buttons the widget shows (#1308)

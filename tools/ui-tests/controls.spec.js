@@ -408,6 +408,56 @@ test('the picker is opt-in and hidden for a pinned player', async ({ page }) => 
   await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
 });
 
+test('Media remote saves Hide widget title without removing the track or playback controls', async ({ page }) => {
+  await show(page, 'media-remote', { title: 'My media controls' }, { w: 2, h: 2 });
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.w-title')).toBeVisible();
+  await expect(remote.locator('.w-title')).toHaveText('My media controls');
+  const originalTrackTop = (await remote.locator('.deck-track').boundingBox()).y;
+
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg?.pages?.[0]?.id === 'controls');
+  await page.evaluate(() => { selWidget = 0; renderInspector(); });
+  const hideTitle = page.locator('#inspector label', { hasText: 'Hide widget title' }).locator('input');
+  await expect(hideTitle).toBeVisible();
+  await expect(hideTitle).not.toBeChecked();
+  await hideTitle.check();
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+
+  await page.goto('/panel/');
+  await expect(remote.locator('.w-title')).toBeHidden();
+  const track = remote.locator('.deck-track');
+  await expect(track).toHaveText('Midnight Circuit');
+  expect((await track.boundingBox()).y).toBeLessThan(originalTrackTop);
+  for (const name of ['Previous track', 'Play or pause', 'Next track']) {
+    const control = remote.getByRole('button', { name, exact: true });
+    await expect(control).toBeEnabled();
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('Media remote keeps the source picker and playback usable with the heading hidden', async ({ page }) => {
+  await show(page, 'media-remote', { hideTitle: true, showSources: true }, { w: 2, h: 2 });
+  const remote = page.locator('.w-media-remote');
+  const row = remote.getByRole('group', { name: 'Media sources' });
+  const browser = row.getByRole('button', { name: 'Browser', exact: true });
+  await expect(browser).toBeInViewport({ ratio: 1 });
+  await browser.click();
+  await expect(browser).toHaveAttribute('aria-pressed', 'true');
+  await expect(remote.locator('.w-title')).toBeHidden();
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  const play = remote.getByRole('button', { name: 'Play or pause', exact: true });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  const browserPlaying = () => page.evaluate(async () => {
+    const state = await (await fetch('/agent/api/controls/state')).json();
+    return state.media.find(player => player.id === 'browser').playing;
+  });
+  const wasPlaying = await browserPlaying();
+  await play.click();
+  await expect.poll(browserPlaying).toBe(!wasPlaying);
+});
+
 test('the inline picker hides when its last alternative goes away', async ({ page }) => {
   await show(page, 'media-remote', { showSources: true });
   const remote = page.locator('.w-media-remote');
