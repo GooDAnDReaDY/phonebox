@@ -21,20 +21,26 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         File.WriteAllText(path, body);
     }
 
-    /// <summary>One agent's metadata file, as zcode writes it.</summary>
+    /// <summary>
+    /// One agent's metadata file, as zcode writes it: the agent's own description, and the prompt of the task beside
+    /// it. The prompt is never read.
+    /// </summary>
     private void ZcodeAgent(string id, string agentId, string parent, string cwd, string description, string status,
-        string created, string updated)
+        string created, string updated, bool old = false)
     {
         var path = Path.Combine(_root, "zcode", "agents", id, agentId, "metadata.json");
         var body = "{\"agentId\":" + JsonSerializer.Serialize(agentId)
             + ",\"parentSessionId\":" + JsonSerializer.Serialize(parent)
             + ",\"cwd\":" + JsonSerializer.Serialize(cwd)
             + ",\"description\":" + JsonSerializer.Serialize(description)
+            + ",\"prompt\":\"PROMPT-MUST-NOT-APPEAR\""
             + ",\"status\":" + JsonSerializer.Serialize(status)
             + ",\"createdAt\":" + JsonSerializer.Serialize(created)
             + ",\"updatedAt\":" + JsonSerializer.Serialize(updated)
             + ",\"totalTokens\":1234,\"usage\":{\"inputTokens\":1000,\"outputTokens\":234}}";
         Write(path, body);
+        // a file of hours ago: the write time is what the reader looks at
+        if (old) File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-5));
     }
 
     /// <summary>One message line of the log, as MiniMax Code writes it.</summary>
@@ -58,7 +64,7 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var created = now.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
         var updated = now.AddMinutes(-19).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "Fix the widget", "completed", created, updated);
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "the widget review", "completed", created, updated);
 
         var session = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
         Assert.Equal("zcode:sess_abcdef", session.Id);
@@ -79,10 +85,12 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     public void AZcodeTitleIsOnlyReadWhileItIsShared()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "Fix the widget", "completed", now, now);
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "the widget review", "completed", now, now);
 
         var shared = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents"), titles: true));
-        Assert.Equal("Fix the widget", shared.Title);
+        Assert.Equal("the widget review", shared.Title);
+        // the prompt of the task is never the title
+        Assert.DoesNotContain("PROMPT-MUST-NOT-APPEAR", shared.Title ?? "");
         Assert.Equal("/work/phonebox", shared.Project); // the working directory goes under the title
 
         var hidden = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents"), titles: false));
@@ -95,8 +103,8 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     public void ASubagentIsNotASessionOfItsOwn()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "Main", "completed", now, now);
-        ZcodeAgent("sess_abcdef", "agent_2", "sess_other", "/work/phonebox", "Subagent", "completed", now, now);
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "the main agent", "completed", now, now);
+        ZcodeAgent("sess_abcdef", "agent_2", "sess_other", "/work/phonebox", "the subagent", "completed", now, now);
 
         var session = Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
         Assert.Equal("zcode:sess_abcdef", session.Id);
@@ -106,7 +114,17 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     public void ASessionFolderWithoutItsOwnAgentIsNoSession()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-        ZcodeAgent("sess_abcdef", "agent_1", "sess_other", "/work/phonebox", "Subagent", "completed", now, now);
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_other", "/work/phonebox", "the subagent", "completed", now, now);
+        Assert.Empty(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
+    }
+
+    [Fact]
+    public void ASessionWhoseMetadataIsOldIsNotShown()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        // the file is of hours ago: it is not read at all, so the session is not shown
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "the widget review", "completed", now, now, old: true);
+
         Assert.Empty(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
     }
 
@@ -164,16 +182,53 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     }
 
     [Fact]
-    public void ADayThatIsOverIsNotReadAtAll()
+    public void ASessionOfAnEarlierDayIsShownWhileItsOwnFilesAreFresh()
     {
-        // a session of five days ago: its folder is over and nothing inside it is read
+        // a session that started five days ago and is still running: the day is over, the files are not
         var old = DateTime.UtcNow.AddDays(-5);
         var dir = Path.Combine(MiniMaxRoot(), old.ToString("yyyy"), old.ToString("MM"), old.ToString("dd"), "07-38-50-050-session_old");
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        Write(Path.Combine(dir, "manifest.json"), "{\"sessionId\":\"mvs_old\",\"createdAtMs\":" + stamp + ",\"updatedAtMs\":" + stamp + "}");
+        Write(Path.Combine(dir, "manifest.json"), "{\"sessionId\":\"mvs_old\",\"createdAtMs\":" + (stamp - 600_000) + ",\"updatedAtMs\":" + stamp + "}");
         Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("assistant", "Done", stamp) + NL);
 
+        var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+        Assert.Equal("minimax-code:mvs_old", session.Id);
+        Assert.Equal("busy", session.Status);
+    }
+
+    [Fact]
+    public void ASessionWhoseFilesAreOldIsNotShown()
+    {
+        // a session of five days ago whose files are old too: nothing of it is read
+        var old = DateTime.UtcNow.AddDays(-5);
+        var dir = Path.Combine(MiniMaxRoot(), old.ToString("yyyy"), old.ToString("MM"), old.ToString("dd"), "07-38-50-050-session_old");
+        var stamp = DateTimeOffset.UtcNow.AddDays(-4).ToUnixTimeMilliseconds();
+        var manifest = Path.Combine(dir, "manifest.json");
+        var messages = Path.Combine(dir, "messages.jsonl");
+        Write(manifest, "{\"sessionId\":\"mvs_old\",\"createdAtMs\":" + stamp + ",\"updatedAtMs\":" + stamp + "}");
+        Write(messages, MiniMaxLine("assistant", "Done", stamp) + NL);
+        File.SetLastWriteTimeUtc(manifest, DateTime.UtcNow.AddDays(-5));
+        File.SetLastWriteTimeUtc(messages, DateTime.UtcNow.AddDays(-5));
+
         Assert.Empty(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+    }
+
+    [Fact]
+    public void ADayThatIsNotADateDoesNotHideTheOtherSessions()
+    {
+        // a folder like 2026/02/31: the name of the day is not read as a date, so it hides nothing
+        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var broken = Path.Combine(MiniMaxRoot(), "2026", "02", "31", "07-38-50-050-session_broken");
+        Write(Path.Combine(broken, "manifest.json"), "{\"sessionId\":\"mvs_broken\",\"createdAtMs\":" + stamp + ",\"updatedAtMs\":" + stamp + "}");
+        var today = DateTime.UtcNow;
+        var ok = Path.Combine(MiniMaxRoot(), today.ToString("yyyy"), today.ToString("MM"), today.ToString("dd"), "07-38-50-050-session_ok");
+        Write(Path.Combine(ok, "manifest.json"), "{\"sessionId\":\"mvs_ok\",\"createdAtMs\":" + stamp + ",\"updatedAtMs\":" + stamp + "}");
+        Write(Path.Combine(ok, "messages.jsonl"), MiniMaxLine("assistant", "Done", stamp) + NL);
+
+        var sessions = _monitor.ReadMiniMaxCode(MiniMaxRoot()).ToList();
+        Assert.Equal(2, sessions.Count);
+        Assert.Contains(sessions, s => s.Id == "minimax-code:mvs_ok");
+        Assert.Contains(sessions, s => s.Id == "minimax-code:mvs_broken");
     }
 
     [Fact]

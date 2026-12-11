@@ -9,6 +9,14 @@ public sealed partial class SessionMonitor
     private const int ZcodeMaxSessions = 50;
     private static readonly TimeSpan ZcodeWindow = TimeSpan.FromHours(3);
     private static readonly TimeSpan ZcodeBusyWindow = TimeSpan.FromMinutes(3);
+    /// <summary>How long the metadata of a session is remembered: the pass runs every 2 seconds.</summary>
+    private const long ZcodeDiscoveryMs = 30_000;
+
+    private readonly Lock _zcodeGate = new();
+    /// <summary>The metadata of every session folder, as it was found the last time.</summary>
+    private Dictionary<string, string?>? _zcodeMeta;
+    /// <summary>When the metadata was looked for the last time.</summary>
+    private long _zcodeMetaAt;
 
     /// <summary>
     /// Recent zcode sessions, from <paramref name="agentsRoot"/> (or ~/.zcode/cli/agents). Every session has a folder
@@ -30,7 +38,7 @@ public sealed partial class SessionMonitor
         {
             try
             {
-                var meta = ZcodeMainMetadata(dir);
+                var meta = ZcodeMainMetadata(dir, cutoffTime, now);
                 if (meta is null) continue;
                 var f = new FileInfo(meta);
                 if (!f.Exists || f.LastWriteTimeUtc <= cutoffTime) continue;
@@ -58,8 +66,30 @@ public sealed partial class SessionMonitor
     /// <summary>
     /// The metadata of the session's own agent: the file whose parentSessionId is the folder's own name. The subagents
     /// of the session have their own files, with their own agent ids, and are not sessions of their own.
+    /// <para>
+    /// The files are remembered for a while: the pass runs every 2 seconds and the history of the tool would be walked
+    /// each time. What is inside them is looked at every pass, so a session that is still running is seen at once.
+    /// </para>
     /// </summary>
-    private static string? ZcodeMainMetadata(string sessionDir)
+    private string? ZcodeMainMetadata(string sessionDir, DateTime cutoffTime, long now)
+    {
+        lock (_zcodeGate)
+        {
+            if (_zcodeMeta is not null && now - _zcodeMetaAt < ZcodeDiscoveryMs)
+                return _zcodeMeta.TryGetValue(sessionDir, out var known) ? known : null;
+            var found = ZcodeFindMainMetadata(sessionDir, cutoffTime);
+            _zcodeMeta ??= new Dictionary<string, string?>(StringComparer.Ordinal);
+            _zcodeMeta[sessionDir] = found;
+            _zcodeMetaAt = now;
+            return found;
+        }
+    }
+
+    /// <summary>
+    /// The file of the session's own agent, the newest one that is fresh. A file that is not fresh is not parsed at
+    /// all: the write time is read first, so the history of the tool is not parsed every 2 seconds.
+    /// </summary>
+    private static string? ZcodeFindMainMetadata(string sessionDir, DateTime cutoffTime)
     {
         var name = Path.GetFileName(sessionDir);
         string? newest = null;
@@ -68,10 +98,11 @@ public sealed partial class SessionMonitor
         {
             try
             {
+                var write = new FileInfo(file).LastWriteTimeUtc;
+                if (write <= cutoffTime) continue; // an old file is not read at all
                 using var doc = JsonDocument.Parse(File.ReadAllText(file));
                 var parent = ZcodeStr(doc.RootElement, "parentSessionId");
                 if (parent is not null && parent != name) continue; // a subagent, not the session itself
-                var write = File.GetLastWriteTimeUtc(file);
                 if (newest is null || write > newestWrite)
                 {
                     newest = file;
@@ -79,6 +110,7 @@ public sealed partial class SessionMonitor
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException) { }
+            catch (UnauthorizedAccessException) { }
         }
         return newest;
     }

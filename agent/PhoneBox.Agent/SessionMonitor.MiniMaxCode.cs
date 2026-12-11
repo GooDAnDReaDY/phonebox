@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -30,11 +29,9 @@ public sealed partial class SessionMonitor
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)MiniMaxCodeWindow.TotalMilliseconds;
         var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
-        // the folders are dated, so the days that are over are left alone: their files are not read at all
-        var cutoffDay = DateOnly.FromDateTime(cutoffTime);
 
         var shown = new List<(string Dir, long Since)>();
-        foreach (var dir in MiniMaxCodeSessionDirs(root, cutoffDay))
+        foreach (var dir in MiniMaxCodeSessionDirs(root))
         {
             try
             {
@@ -42,7 +39,7 @@ public sealed partial class SessionMonitor
                 if (since is null || since.Value < cutoff) continue;
                 shown.Add((dir, since.Value));
             }
-            catch (Exception ex) when (ex is IOException or JsonException) { }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         }
 
         foreach (var (dir, since) in shown.OrderByDescending(x => x.Since).Take(MiniMaxCodeMaxSessions))
@@ -61,33 +58,29 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>
-    /// The session folders under the dated folders (year/month/day). A day that is over is skipped before anything
-    /// inside it is read: the pass runs every 2 seconds and the history of the tool would be walked each time.
+    /// The session folders under the dated folders (year/month/day). A day is not skipped: a session that started on
+    /// an earlier day can still be running, and it is the times of its own files that say so. The name of the day
+    /// says nothing (and a day that is not a date at all is not a reason to read nothing).
     /// </summary>
-    private static IEnumerable<string> MiniMaxCodeSessionDirs(string root, DateOnly cutoffDay)
+    private static IEnumerable<string> MiniMaxCodeSessionDirs(string root)
     {
-        foreach (var year in Directory.EnumerateDirectories(root))
-        foreach (var month in Directory.EnumerateDirectories(year))
-        foreach (var day in Directory.EnumerateDirectories(month))
+        foreach (var year in MiniMaxCodeDirs(root))
+        foreach (var month in MiniMaxCodeDirs(year))
+        foreach (var day in MiniMaxCodeDirs(month))
+        foreach (var session in MiniMaxCodeDirs(day))
         {
-            var date = MiniMaxCodeDay(Path.GetFileName(year), Path.GetFileName(month), Path.GetFileName(day));
-            if (date is { } d && d < cutoffDay) continue;
-            foreach (var session in Directory.EnumerateDirectories(day))
-            {
-                if (File.Exists(Path.Combine(session, "manifest.json"))) yield return session;
-            }
+            bool hasManifest;
+            try { hasManifest = File.Exists(Path.Combine(session, "manifest.json")); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+            if (hasManifest) yield return session;
         }
     }
 
-    /// <summary>The date of the year/month/day folders, or null when the names are not a date.</summary>
-    private static DateOnly? MiniMaxCodeDay(string year, string month, string day)
+    /// <summary>The folders in a folder: one that cannot be read is skipped, not the whole list.</summary>
+    private static string[] MiniMaxCodeDirs(string path)
     {
-        if (int.TryParse(year, NumberStyles.None, CultureInfo.InvariantCulture, out var y)
-            && int.TryParse(month, NumberStyles.None, CultureInfo.InvariantCulture, out var m)
-            && int.TryParse(day, NumberStyles.None, CultureInfo.InvariantCulture, out var d)
-            && y is >= 1 and <= 9999 && m is >= 1 and <= 12 && d is >= 1 and <= 31)
-            return new DateOnly(y, m, d);
-        return null;
+        try { return Directory.GetDirectories(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
     /// <summary>When the session last said something: the last message's own timestamp, else the manifest's.</summary>
