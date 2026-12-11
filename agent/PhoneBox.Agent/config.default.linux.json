@@ -12,6 +12,8 @@
   "nvidiaSmi": true,
   // Path to adb.exe (null = searched in PATH, the Android SDK and winget locations)
   "adbPath": null,
+  // Wi-Fi ADB: connect the phones remembered by a manual Connect again when they drop off (their port may change)
+  "wifiAdb": { "autoConnect": false },
   // Port of the settings page and the local API on 127.0.0.1 (used after a restart; phones are not affected)
   "port": 8765,
 

@@ -162,6 +162,7 @@ builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<ClipboardHistory>(builder.Services);
+builder.Services.AddSingleton<AdbAutoConnect>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -654,7 +655,7 @@ app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, Push
     return err is null ? Results.Ok() : Results.BadRequest(new { error = err });
 });
 
-app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor) => Results.Json(new
+app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor, AdbAutoConnect wifiAdb) => Results.Json(new
 {
     version = AppPaths.Version,
     os = AppPaths.Os,
@@ -666,6 +667,9 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor)
     connected = ApprovalStore.LinkVia(adb.Connected) is not null,
     via = ApprovalStore.LinkVia(adb.Connected),
     devices = adb.AllDevices,
+    unauthorized = adb.Unauthorized,
+    // the phones remembered for Wi-Fi ADB, each with how its automatic reconnect is doing
+    wifiAdb = wifiAdb.Snapshot(),
     appMissing = adb.MissingApp,
     usbProblem = adb.UsbProblem,
     webviewProblem = WebViewDoctor.DiagnoseRecent(PhoneRegistry.All(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
@@ -1509,7 +1513,10 @@ app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? for
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font) =>
 {
     var (settings, version) = cfg.GetLive();
-    var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
+    // the phone the request came from (its tunnel key) is the one "Phone to use" names, also by a remembered phone's
+    // serial number while it is on Wi-Fi ADB
+    var standby = req.HttpContext.Connection.LocalPort == usb.Port && !string.IsNullOrEmpty(settings.DeviceSerial)
+        && adbReverse.PinnedAny(settings, usb.SerialsOf(req.Headers.Authorization));
     return Results.Json(new
     {
         version = version.ToString(CultureInfo.InvariantCulture),

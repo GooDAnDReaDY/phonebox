@@ -57,6 +57,14 @@ public sealed class AdbTrackDevicesTests : IDisposable
     }
 
     [Fact]
+    public void TrackedDeviceSnapshotsKeepEveryStateForUnauthorizedPhonesAndWifiAdb()
+    {
+        var entries = AdbReverse.ParseDeviceEntries("ONE\tdevice\r\nNOPE\tunauthorized\r\n192.168.1.20:37000\toffline\r\n\tdevice\r\n");
+        Assert.Equal([("ONE", "device"), ("NOPE", "unauthorized"), ("192.168.1.20:37000", "offline")], entries);
+        Assert.Equal(["ONE"], AdbReverse.DevicesOf(entries));
+    }
+
+    [Fact]
     public void TheTrackEndpointUsesOnlyTheLocalAdbServer()
     {
         WithAdbEnvironment(null, null, null, () =>

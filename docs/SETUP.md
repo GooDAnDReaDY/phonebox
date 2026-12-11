@@ -404,17 +404,41 @@ This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which 
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
    click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
 
-Then choose the phone under **Phone to use**: a phone that adb reaches over the network is set up and updated only
-when **Phone to use** names exactly its adb serial, never with **Phone to use** empty, and never because its USB
-serial is listed or ignored. USB phones work as before. Once chosen, the agent sets up the panel on it and **Updates**
-installs the app over Wi-Fi. adb lists the phone by its address (`192.168.1.20:41000`) or, when it found it by mDNS,
-by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; only the serial you chose is
-used. Addresses must be IP addresses on your network (or Tailscale), not host names. The phone picks a new port each
-time Wireless debugging is turned on: if you chose it by address, connect again and choose the new serial (until then
-the agent uses no phone over Wi-Fi). The pairing code is used once and never saved; adb keeps the pairing, and while
-mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the phone by itself without
-**Pair** or **Connect**. To end that, remove this computer on the phone under *Paired devices*, or turn Wireless
-debugging off.
+A phone you connect this way with **Remember this phone** ticked (next to **Connect**; off by default) is
+**remembered**, and listed under **Remembered phones** with its status. While **Reconnect remembered phones
+automatically** is on (off by default: turn it on to use this), the agent connects a remembered phone again by itself when it drops off: at once, then after 5 s, 10 s, 20 s
+and so on, at most every 5 minutes, with a little randomness so several phones don't all try in the same second.
+When the phone has picked a new port (Wireless debugging was turned off and on), the agent finds it in adb's mDNS list
+and saves the new address. It keeps a connection only when the phone at that address reports the remembered serial
+number; another device there is disconnected, and that address is not tried again. Only remembered phones are ever
+connected, only at an IP address on your network (or Tailscale), and adb's own pairing still decides whether the phone
+lets this computer in: a phone that refuses shows **Refused: pair again**.
+
+Each remembered phone has its own switch and a choice of connection:
+
+- **Automatic (USB when plugged in)**: USB while the cable is in, Wi-Fi ADB when it is not.
+- **USB only**: never connected over Wi-Fi.
+- **Wi-Fi preferred**: Wi-Fi ADB even with the cable in (the cable then only charges), USB while Wi-Fi can't be reached.
+
+**Disconnect** lets go of the phone's Wi-Fi connection, and the agent leaves it disconnected, across restarts too,
+until you connect it again or change its settings. **Forget** removes it. A phone under **Ignored devices**, by any of
+its serials, is never connected or used over Wi-Fi either, and while **Phone to use** names a phone, no other
+remembered phone is connected. **Phone to use** naming a phone's Wi-Fi serial uses that connection even with the cable
+in.
+
+A remembered phone's Wi-Fi connection is used with **Phone to use** empty, like a USB phone. To use only that phone,
+choose it under **Phone to use** by its serial number (listed with its name): it is then followed across ports. A
+phone adb reaches over the network that is *not* remembered is still set up and updated only when **Phone to use**
+names exactly its adb serial. adb lists a Wi-Fi phone by its address (`192.168.1.20:41000`) or, when it found it by
+mDNS, by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; the agent uses one. A
+device that hasn't accepted this computer's adb key yet is named in a warning, so you know to allow USB debugging on
+the phone.
+
+The remembered phones (serial number, name, last address and the two choices, nothing secret) are kept in
+`wifi-adb-phones.json` next to `config.json`, readable only by you. The pairing code is used once and never saved; adb
+keeps the pairing, and while mDNS discovery is on in adb (the default in current Platform Tools) it can also reconnect
+the phone by itself. If mDNS is blocked on your network, a new port needs another **Connect**. To end it all, forget
+the phone here and remove this computer on the phone under *Paired devices*, or turn Wireless debugging off.
 
 ## FAQ & troubleshooting
 
