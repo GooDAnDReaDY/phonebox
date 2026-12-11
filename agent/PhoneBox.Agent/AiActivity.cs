@@ -29,13 +29,18 @@ public static partial class ClaudeHook
             });
     }
 
-    /// <summary>Whether a settings.json has the Pet's hook on every one of its events.</summary>
+    /// <summary>
+    /// Whether a settings.json has the Pet's hook on every one of its events. An event the user's file has in another
+    /// shape (not a list) is skipped by Install, as with the approval hook, so it doesn't count against it.
+    /// </summary>
     internal static bool PetInstalled(string path)
     {
         try
         {
             var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return root is JsonObject obj && obj["hooks"] is JsonObject hooks && ActivityEvents.All(ev => Has(hooks, ev, ActivityEndpoint));
+            return root is JsonObject obj && obj["hooks"] is JsonObject hooks
+                && ActivityEvents.Any(ev => Has(hooks, ev, ActivityEndpoint))
+                && ActivityEvents.All(ev => hooks[ev] is JsonObject or JsonValue || Has(hooks, ev, ActivityEndpoint));
         }
         catch { return false; }
     }

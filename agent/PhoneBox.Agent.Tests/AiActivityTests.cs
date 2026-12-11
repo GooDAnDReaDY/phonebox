@@ -131,6 +131,26 @@ public sealed class AiActivityTests : IDisposable
     }
 
     [Fact]
+    public void An_event_the_user_wrote_in_another_shape_does_not_keep_the_Pet_hook_from_counting_as_installed()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-pet-hook-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "settings.json");
+        try
+        {
+            File.WriteAllText(path, """{"hooks":{"Stop":{"note":"the user's own shape"}}}""");
+            Assert.False(ClaudeHook.PetInstalled(path));
+            Assert.Null(ClaudeHook.ConfigurePet(true, 18765, path, windows: false));
+            Assert.True(ClaudeHook.PetInstalled(path));
+            // the user's entry is kept as it was
+            Assert.Equal("the user's own shape", (string?)JsonNode.Parse(File.ReadAllText(path))!["hooks"]!["Stop"]!["note"]);
+            Assert.Null(ClaudeHook.ConfigurePet(false, 18765, path, windows: false));
+            Assert.False(ClaudeHook.PetInstalled(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void Removing_the_Pet_hook_where_there_is_none_leaves_the_file_alone()
     {
         var dir = Path.Combine(Path.GetTempPath(), "pb-pet-hook-" + Guid.NewGuid().ToString("N"));
