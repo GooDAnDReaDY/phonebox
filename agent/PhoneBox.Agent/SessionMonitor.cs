@@ -43,6 +43,7 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Gentle Shell (opt-in): recent sessions from the JSONL files under ~/.gentle-shell/agent/sessions (Gentle Shell
 ///    is Pi with its own agent folder, so it is read by the same reader and shown as its own tool)
 ///  - Vibe (opt-in): recent sessions from Mistral Vibe's unified session store ($VIBE_HOME/logs/session/unified/ or ~/.vibe/logs/session/unified/)
+///  - Cline (opt-in): recent sessions from Cline's own session store (CLINE_SESSION_DATA_DIR or ~/.cline/data/sessions)
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
@@ -99,7 +100,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var pi = config?.Get().Pi.ShareSessionTitles ?? false;
         var gentleShell = config?.Get().GentleShell.ShareSessionTitles ?? false;
         var vibe = config?.Get().Vibe.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell && vibe && workbuddy) return all;
+        var cline = config?.Get().Cline.ShareSessionTitles ?? false;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe && cline && workbuddy) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -108,6 +110,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "pi" when !pi => s with { Title = null },
             "gentle-shell" when !gentleShell => s with { Title = null },
             "vibe" when !vibe => s with { Title = null },
+            "cline" when !cline => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "workbuddy" when !workbuddy => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             _ => s,
         }).ToList();
@@ -186,6 +189,17 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             else
             {
                 ClearVibeCache();
+            }
+            // Cline sessions are off until Settings › General › Cline sessions is enabled.
+            if (config?.Get().Cline.Sessions == true)
+            {
+                try { list.AddRange(ReadCline(titles: config!.Get().Cline.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("cline sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                // The setting is off: what was read is forgotten, as the privacy page promises.
+                ClearClineCache();
             }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();

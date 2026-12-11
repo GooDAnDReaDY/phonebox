@@ -215,6 +215,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   any conversation content are never shown, stored or sent. Titles are read only while **Show Vibe session titles on
   the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
   scan and forgets what was read.
+- **Cline sessions** (off by default; **Settings › General › Cline sessions**): while enabled, the
+  agent scans the session records under `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`) and reads each
+  session's own file. Only the session id, the source, the status, the model, the times and the token counters are
+  kept for the panel, with the name of the working folder and a short id as the row's name; the working directory itself
+  is sent only while the title of the session is shared. The prompts, the replies and the tool arguments are never shown,
+  stored or sent. The first question of a session is never read either: a session without a title of its own shows its
+  short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
+  read only while **Show Cline session titles on the phone** is also on, and with it
+  off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

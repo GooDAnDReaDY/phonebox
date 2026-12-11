@@ -1209,6 +1209,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-status="cline.sessions" data-area="ai">
+        <h3 data-i18n="s.cline.title">Cline sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.cline.hint">Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session's id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cline.sessions" aria-labelledby="clineSessionsLabel"><span></span></label> <span id="clineSessionsLabel" data-i18n="s.cline.sessions">Show Cline sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="cline.shareSessionTitles"> <span data-i18n="s.cline.shareSessionTitles">Show Cline session titles on the phone (Cline writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
