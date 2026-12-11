@@ -26,6 +26,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   rest of that run.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
+- **Command Code account**: if you use the Command Code quota card, the agent reads the account summary the Command Code app
+  keeps on this computer (`%APPDATA%\Command Code\app-state.json` on Windows,
+  `~/Library/Application Support/Command Code/app-state.json` on macOS): the 5-hour and weekly windows, the credits left in
+  the month, the plan and the end of the paid period. The file is only read, nothing is requested from the network, and the API
+  key in the app's `auth.json` is never touched. Both files stay on this computer; what reaches the phone are the parsed values
+  (the windows, the credits left, the plan and the end of the paid period), sent over the local link for the quota card. Nothing
+  is written to the log.
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
   `config.json` on this computer, with the topics you subscribe to. The password is write-only: the settings page never
   gets it back, and it is never sent to the phone, written to the log or shown in the connection's status. The topics

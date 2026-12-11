@@ -268,6 +268,12 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowZaiQuota() => ShowProviderQuota("zai");
 
+    /// True when an enabled page (including enabled Smart Stack children) shows Command Code quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Command Code, or a Quota ring set to Command Code.
+    /// Command Code is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowCommandCodeQuota() => ShowProviderQuota("commandcode");
+
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
     /// widget, or a Clock with its status line, whose providers include Vibe, or a Quota ring set to Vibe.
@@ -1452,8 +1458,8 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
-        // cb_opencode, cb_zai). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai").Distinct().ToArray();
+        // cb_opencode, cb_zai, cb_commandcode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "commandcode").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
