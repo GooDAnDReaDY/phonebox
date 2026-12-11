@@ -14,13 +14,13 @@ public sealed partial class SessionMonitor
     private static readonly TimeSpan ClineBusyWindow = TimeSpan.FromMinutes(3);
 
     // per root: when it is scanned again, and the sessions it holds
-    private readonly ConcurrentDictionary<string, (long Next, (string Id, string File, DateTime Updated)[] Sessions)> _clineDiscovery = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (long Next, (string Id, string File)[] Sessions)> _clineDiscovery = new(StringComparer.Ordinal);
     // per record file: what it says, reused while the file does not change
     private readonly ConcurrentDictionary<string, (string Stamp, bool Titles, ClineParsed Parsed)> _clineParsed = new();
 
-    /// <summary>What the record of a session says about it.</summary>
+    /// <summary>What the record of a session says about it, and when it was written last.</summary>
     private sealed record ClineParsed(string SessionId, string Cwd, string? Model, long Started, int? Pid,
-        long? Input, long? Output, long? Cached, string? Title, string Status);
+        long? Input, long? Output, long? Cached, string? Title, string Status, DateTime Updated);
 
     /// <summary>
     /// Recent Cline sessions, from <paramref name="sessionsRoot"/> (or the Cline session store: CLINE_SESSION_DATA_DIR,
@@ -41,11 +41,27 @@ public sealed partial class SessionMonitor
         var alive = isAlive ?? Alive;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)ClineWindow.TotalMilliseconds;
+        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
 
-        foreach (var (id, file, updated) in ClineDiscover(root, cutoff).OrderByDescending(x => x.Updated).Take(ClineMaxSessions))
+        // The write time of a record comes from the record's own file, not from the walk of the store: that walk is
+        // cached for 30 seconds, and a session written to a moment ago must not look half a minute old.
+        var records = new List<(string Id, FileInfo Info)>();
+        foreach (var (id, file) in ClineDiscover(root, cutoffTime))
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
+                records.Add((id, info));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        foreach (var (id, info) in records.OrderByDescending(r => r.Info.LastWriteTimeUtc).Take(ClineMaxSessions))
         {
             AgentSession? session = null;
-            try { session = ClineSession(id, file, updated, titles, now, alive); }
+            try { session = ClineSession(id, info, titles, now, alive); }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
                 log.LogDebug("cline sessions: {Msg}", ex.Message);
@@ -56,14 +72,14 @@ public sealed partial class SessionMonitor
 
     /// <summary>
     /// The sessions of the store, found again at most every 30 seconds. The pass runs every 2 seconds and would
-    /// otherwise walk the whole store and look for every record each time.
+    /// otherwise walk the whole store and look for every record each time. Only the folders are remembered: what a
+    /// record says, and when it was written last, is read from the record's own file on every pass.
     /// </summary>
-    private (string Id, string File, DateTime Updated)[] ClineDiscover(string root, long cutoff)
+    private (string Id, string File)[] ClineDiscover(string root, DateTime cutoffTime)
     {
         if (_clineDiscovery.TryGetValue(root, out var cached) && Environment.TickCount64 < cached.Next) return cached.Sessions;
 
-        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
-        var found = new List<(string Id, string File, DateTime Updated)>();
+        var found = new List<(string Id, string File)>();
         foreach (var dir in ClineSessionDirs(root))
         {
             var file = ClineRecord(dir);
@@ -72,7 +88,7 @@ public sealed partial class SessionMonitor
             {
                 var info = new FileInfo(file);
                 if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
-                found.Add((Path.GetFileName(dir), file, info.LastWriteTimeUtc));
+                found.Add((Path.GetFileName(dir), info.FullName));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -127,18 +143,35 @@ public sealed partial class SessionMonitor
         return Path.Combine(home, "data", "sessions");
     }
 
+    /// <summary>Forget every Cline session that was read, when the Cline switch is turned off.</summary>
+    internal void ClearClineCache()
+    {
+        _clineParsed.Clear();
+        _clineDiscovery.Clear();
+    }
+
+    /// <summary>True while the record of this file is still cached (for tests).</summary>
+    internal bool HasCachedClineRecord(string file) => _clineParsed.ContainsKey(new FileInfo(file).FullName);
+
+    /// <summary>True while this store is still in the discovery cache (for tests).</summary>
+    internal bool HasClineDiscovery(string root) => _clineDiscovery.ContainsKey(root);
+
     /// <summary>
     /// The record of a session, read again only when its file changed: the pass runs every 2 seconds and the record of
-    /// every session would be read each time.
+    /// every session would be read each time. The write time comes from the record's own file, not from the walk of
+    /// the store: that walk is cached for 30 seconds, and a session written to a moment ago must not look half a
+    /// minute old.
     /// </summary>
-    private ClineParsed? ClineParse(string file, bool titles)
+    private ClineParsed? ClineParse(FileInfo info, bool titles)
     {
+        var file = info.FullName;
         string stamp;
+        DateTime updated;
         try
         {
-            var info = new FileInfo(file);
             if (!info.Exists) return null;
-            stamp = info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture)
+            updated = info.LastWriteTimeUtc;
+            stamp = updated.Ticks.ToString(CultureInfo.InvariantCulture)
                 + ":" + info.Length.ToString(CultureInfo.InvariantCulture);
         }
         catch (IOException) { return null; }
@@ -165,7 +198,8 @@ public sealed partial class SessionMonitor
                     ClineNum(usage, "outputTokens"),
                     ClineNum(usage, "cacheReadTokens"),
                     titles ? ClineTitle(root) : null,
-                    (ClineStr(root, "status") ?? "").Trim().ToLowerInvariant());
+                    (ClineStr(root, "status") ?? "").Trim().ToLowerInvariant(),
+                    updated);
             }
         }
         catch (JsonException) { return null; }
@@ -176,13 +210,15 @@ public sealed partial class SessionMonitor
         return parsed;
     }
 
-    private AgentSession? ClineSession(string id, string file, DateTime updated, bool titles, long now, Func<int, bool> alive)
+    private AgentSession? ClineSession(string id, FileInfo info, bool titles, long now, Func<int, bool> alive)
     {
-        var parsed = ClineParse(file, titles);
+        var parsed = ClineParse(info, titles);
         if (parsed is null) return null;
 
         var sessionId = string.IsNullOrWhiteSpace(parsed.SessionId) ? id : parsed.SessionId;
-        var last = new DateTimeOffset(DateTime.SpecifyKind(updated, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+        // when the record was written last, as the record's own file says: the walk of the store is cached and would
+        // make the row and the busy check lag behind by up to 30 seconds
+        var last = new DateTimeOffset(DateTime.SpecifyKind(parsed.Updated, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
         // The record keeps saying "running" after Cline was killed: the process itself tells whether it still runs.
         var running = parsed.Pid is not { } pid || alive(pid);
         var status = ClineStatus(parsed.Status, now - last < (long)ClineBusyWindow.TotalMilliseconds, running);
@@ -244,7 +280,8 @@ public sealed partial class SessionMonitor
     /// </summary>
     private static string? ClineTitle(JsonElement root)
     {
-        if (ClineProp(root, "metadata") is { } meta && ClineStr(meta, "title") is { Length: > 0 } title)
+        // a title of only spaces is no title at all: the row keeps its short name
+        if (ClineProp(root, "metadata") is { } meta && ClineStr(meta, "title") is { } title && !string.IsNullOrWhiteSpace(title))
             return ClineClean(title);
         return null;
     }

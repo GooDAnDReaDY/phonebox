@@ -196,6 +196,11 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 try { list.AddRange(ReadCline(titles: config!.Get().Cline.ShareSessionTitles)); }
                 catch (Exception ex) { log.LogDebug("cline sessions: {Msg}", ex.Message); }
             }
+            else
+            {
+                // The setting is off: what was read is forgotten, as the privacy page promises.
+                ClearClineCache();
+            }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();
             try { list.AddRange(ReadWsl(cfg?.Claude.WatchWsl == true, cfg?.Cursor.Sessions == true && cfg.Cursor.WatchWsl)); }

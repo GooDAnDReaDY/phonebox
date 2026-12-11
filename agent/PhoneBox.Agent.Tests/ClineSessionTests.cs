@@ -41,6 +41,9 @@ public sealed class ClineSessionTests : IDisposable
 
     private string SessionsRoot() => Path.Combine(_root, "cline", "data", "sessions");
 
+    /// <summary>When a record was written last, in milliseconds since the epoch.</summary>
+    private static long WriteTimeMs(string path) => new DateTimeOffset(new FileInfo(path).LastWriteTimeUtc).ToUnixTimeMilliseconds();
+
     [Fact]
     public void ASessionReportsItsModelStatusAndTokens()
     {
@@ -138,5 +141,61 @@ public sealed class ClineSessionTests : IDisposable
         var config = new AgentConfig();
         Assert.False(config.Cline.Sessions);
         Assert.False(config.Cline.ShareSessionTitles);
+    }
+
+    /// <summary>The setting goes off: what was read is forgotten, as the privacy page promises.</summary>
+    [Fact]
+    public void TheCachesAreDroppedWhenTheSettingIsOff()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", now, "idle"));
+        Assert.Single(_monitor.ReadCline(SessionsRoot()));
+        Assert.True(_monitor.HasCachedClineRecord(path));
+        Assert.True(_monitor.HasClineDiscovery(SessionsRoot()));
+
+        // the switch goes off: the monitor forgets what it read
+        _monitor.ClearClineCache();
+
+        Assert.False(_monitor.HasCachedClineRecord(path));
+        Assert.False(_monitor.HasClineDiscovery(SessionsRoot()));
+
+        // and the store is walked again, so a session that started meanwhile is there at once
+        Record("session_1796490242005_7abcd", Body("session_1796490242005_7abcd", "/work/other", now, "idle"));
+        Assert.Equal(2, _monitor.ReadCline(SessionsRoot()).Count());
+    }
+
+    /// <summary>The write time comes from the record's own file, not from the 30-second walk of the store: the row and
+    /// the busy check must not lag behind by half a minute.</summary>
+    [Fact]
+    public void TheWriteTimeIsTheRecordsOwnAndNotTheWalks()
+    {
+        var now = DateTime.UtcNow;
+        var started = DateTimeOffset.UtcNow.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", started, "running"));
+        // the record was written two minutes ago: the walk of the store found it that way
+        File.SetLastWriteTimeUtc(path, now.AddMinutes(-2));
+
+        var first = Assert.Single(_monitor.ReadCline(SessionsRoot(), isAlive: _ => true));
+        Assert.Equal(WriteTimeMs(path), first.Since);
+
+        // the record is written again, but the walk of the store is cached for 30 seconds: the row must still follow
+        // the file itself
+        File.SetLastWriteTimeUtc(path, now);
+        var second = Assert.Single(_monitor.ReadCline(SessionsRoot(), isAlive: _ => true));
+        Assert.Equal(WriteTimeMs(path), second.Since);
+        Assert.True(second.Since > first.Since);
+    }
+
+    /// <summary>A title of only spaces is no title at all: the row keeps its short name.</summary>
+    [Fact]
+    public void AWhitespaceOnlyTitleIsNoTitle()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", now, "idle", "   "));
+
+        var session = Assert.Single(_monitor.ReadCline(SessionsRoot(), titles: true));
+        Assert.Null(session.Title);
+        Assert.Equal("phonebox-6bqec", session.Name);
+        Assert.Equal("phonebox-6bqec", session.Project);
     }
 }
