@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
@@ -33,6 +36,40 @@ public sealed class CommandCodeSessionTests : IDisposable
     }
 
     private string ProjectsRoot() => Path.Combine(_root, "commandcode", "projects");
+
+    /// <summary>The rule that denies the content of a file to everyone, so that nobody can read it.</summary>
+    [SupportedOSPlatform("windows")]
+    private static FileSystemAccessRule DenyRead() =>
+        new(new SecurityIdentifier("S-1-1-0"), FileSystemRights.ReadData, AccessControlType.Deny);
+
+    /// <summary>The metadata file made unreadable for this user, as a file another program holds open would be.</summary>
+    private static void MakeUnreadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // only the content is denied, so the file is still seen and only the read of the title fails
+            var file = new FileInfo(path);
+            var acl = file.GetAccessControl();
+            acl.AddAccessRule(DenyRead());
+            file.SetAccessControl(acl);
+            return;
+        }
+        File.SetUnixFileMode(path, UnixFileMode.None);
+    }
+
+    /// <summary>The file readable again, so the test folder can be removed.</summary>
+    private static void MakeReadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var file = new FileInfo(path);
+            var acl = file.GetAccessControl();
+            acl.RemoveAccessRule(DenyRead());
+            file.SetAccessControl(acl);
+            return;
+        }
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    }
 
     [Fact]
     public void ASessionReportsItsProjectStatusAndTimes()
@@ -115,6 +152,56 @@ public sealed class CommandCodeSessionTests : IDisposable
         // so a session started in between shows up with the next walk.
         Transcript("61b466ee-9e53-4d43-bf8a-98c094de2342", "/work/phonebox", now);
         Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+    }
+
+    [Fact]
+    public void TheTranscriptsOwnWriteTimeIsReadOnEveryPass()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
+        var first = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+
+        // The walk of the store is cached for 30 seconds, but the row follows the transcript itself: a session that
+        // is resumed must not look idle until the next walk.
+        var resumed = new DateTime(DateTime.UtcNow.AddMinutes(-1).Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, resumed);
+        var second = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+
+        Assert.Equal(new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds(), second.Since);
+        Assert.NotEqual(first.Since, second.Since);
+        Assert.Equal("busy", second.Status); // the transcript was just written, so the session is running
+    }
+
+    [Fact]
+    public void TurningTheSettingOffForgetsWhatWasRead()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
+        Assert.Single(_monitor.ReadCommandCode(ProjectsRoot()));
+
+        // The switch is off: the store is not walked at all, so what was read is forgotten and the next walk sees a
+        // session started in between at once.
+        _monitor.ClearCommandCodeCache();
+        Transcript("61b466ee-9e53-4d43-bf8a-98c094de2342", "/work/phonebox", now);
+        Assert.Equal(2, _monitor.ReadCommandCode(ProjectsRoot()).Count());
+    }
+
+    [Fact]
+    public void AnUnreadableMetadataFileDoesNotDropTheRow()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
+        var meta = Path.Combine(Path.GetDirectoryName(path)!, "51b466ee-9e53-4d43-bf8a-98c094de2341.meta.json");
+        Write(meta, "{\"title\":\"DSH Plugin Audit\"}");
+        MakeUnreadable(meta);
+        try
+        {
+            var session = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
+            Assert.Null(session.Title); // the title cannot be read
+            Assert.Equal("phonebox-51b466", session.Name); // but the row is still there
+            Assert.Equal("phonebox-51b466", session.Project);
+        }
+        finally { MakeReadable(meta); }
     }
 
     [Fact]

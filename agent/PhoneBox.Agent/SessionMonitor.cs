@@ -210,6 +210,11 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 try { list.AddRange(ReadCommandCode(titles: config!.Get().CommandCode.ShareSessionTitles)); }
                 catch (Exception ex) { log.LogDebug("command code sessions: {Msg}", ex.Message); }
             }
+            else
+            {
+                // the switch is off: the store is not walked at all, so what was read is forgotten
+                ClearCommandCodeCache();
+            }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();
             try { list.AddRange(ReadWsl(cfg?.Claude.WatchWsl == true, cfg?.Cursor.Sessions == true && cfg.Cursor.WatchWsl)); }

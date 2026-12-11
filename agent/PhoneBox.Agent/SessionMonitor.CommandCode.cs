@@ -13,8 +13,8 @@ public sealed partial class SessionMonitor
     private static readonly TimeSpan CommandCodeWindow = TimeSpan.FromHours(3);
     private static readonly TimeSpan CommandCodeBusyWindow = TimeSpan.FromMinutes(3);
 
-    // per root: when it is scanned again, and the sessions it holds
-    private readonly ConcurrentDictionary<string, (long Next, (string Id, string Transcript, DateTime Updated)[] Sessions)> _commandCodeDiscovery = new(StringComparer.Ordinal);
+    // per root: when it is scanned again, and the transcripts it holds
+    private readonly ConcurrentDictionary<string, (long Next, (string Id, string Transcript)[] Sessions)> _commandCodeDiscovery = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Recent Command Code sessions, from <paramref name="projectsRoot"/> (or ~/.commandcode/projects). One folder per
@@ -30,8 +30,24 @@ public sealed partial class SessionMonitor
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)CommandCodeWindow.TotalMilliseconds;
+        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
 
-        foreach (var (id, transcript, updated) in CommandCodeDiscover(root, cutoff).OrderByDescending(x => x.Updated).Take(CommandCodeMaxSessions))
+        // The transcript's own write time is read on every pass, not taken from the walk's cache: a session that is
+        // resumed appends to its transcript, and the cached time would keep the row idle for up to 30 seconds.
+        var fresh = new List<(string Id, string Transcript, DateTime Updated)>();
+        foreach (var (id, transcript) in CommandCodeDiscover(root))
+        {
+            try
+            {
+                var info = new FileInfo(transcript);
+                if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
+                fresh.Add((id, transcript, info.LastWriteTimeUtc));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        foreach (var (id, transcript, updated) in fresh.OrderByDescending(x => x.Updated).Take(CommandCodeMaxSessions))
         {
             AgentSession? session = null;
             try { session = CommandCodeSession(id, transcript, updated, titles, now); }
@@ -44,15 +60,15 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>
-    /// The sessions of the store, found again at most every 30 seconds. The pass runs every 2 seconds and would
-    /// otherwise walk every folder of the store each time.
+    /// The transcripts of the store, found again at most every 30 seconds. The pass runs every 2 seconds and would
+    /// otherwise walk every folder of the store each time. Only the paths are kept: the write time of a transcript is
+    /// read on every pass, so a session resumed in between is not idle until the next walk.
     /// </summary>
-    private (string Id, string Transcript, DateTime Updated)[] CommandCodeDiscover(string root, long cutoff)
+    private (string Id, string Transcript)[] CommandCodeDiscover(string root)
     {
         if (_commandCodeDiscovery.TryGetValue(root, out var cached) && Environment.TickCount64 < cached.Next) return cached.Sessions;
 
-        var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
-        var found = new List<(string Id, string Transcript, DateTime Updated)>();
+        var found = new List<(string Id, string Transcript)>();
         string[] dirs;
         try { dirs = Directory.GetDirectories(root); }
         catch (IOException) { dirs = []; }
@@ -67,14 +83,7 @@ public sealed partial class SessionMonitor
             {
                 // the turns file sits next to the transcript and is not a session of its own
                 if (file.EndsWith(".checkpoints.jsonl", StringComparison.OrdinalIgnoreCase)) continue;
-                try
-                {
-                    var info = new FileInfo(file);
-                    if (!info.Exists || info.LastWriteTimeUtc <= cutoffTime) continue;
-                    found.Add((Path.GetFileNameWithoutExtension(file), file, info.LastWriteTimeUtc));
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                found.Add((Path.GetFileNameWithoutExtension(file), file));
             }
         }
 
@@ -133,8 +142,14 @@ public sealed partial class SessionMonitor
             using var doc = JsonDocument.Parse(File.ReadAllText(meta));
             if (CommandCodeStr(doc.RootElement, "title") is { Length: > 0 } title) return CommandCodeClean(title);
         }
-        catch (Exception ex) when (ex is IOException or JsonException) { }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         return null;
+    }
+
+    /// <summary>Forget every Command Code session that was read, when the Command Code switch is turned off.</summary>
+    internal void ClearCommandCodeCache()
+    {
+        _commandCodeDiscovery.Clear();
     }
 
     /// <summary>The row's name without a shared title: the project folder and a short session id, as the other tools do it.</summary>
