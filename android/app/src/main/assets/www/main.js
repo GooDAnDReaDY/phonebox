@@ -1544,6 +1544,7 @@ export const Q_STYLE = {
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
+  zai: { color: '#4ade80', light: '#166534', logo: '◇' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
 };
 

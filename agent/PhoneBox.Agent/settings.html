@@ -1305,15 +1305,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
             <label class="check"><input type="checkbox" id="cb_vibe" checked> Mistral Vibe</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
+            <label class="check"><input type="checkbox" id="cb_zai"> Z.ai</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
           <span class="hint" data-i18n="s.quotas.vibeHint">Mistral Vibe uses the Vibe CLI sign-in on this computer (vibe --setup or MISTRAL_API_KEY). PhoneBox reads that key without refreshing it, and asks api.mistral.ai only while an enabled page shows Vibe quotas.</span>
           <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.zaiHint">Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="zaiKey" data-i18n="s.quotas.zaiKey">Z.ai API key</label><input id="zaiKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="zaiKeyRemove" data-i18n="s.quotas.zaiRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1918,7 +1922,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'zai'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -3860,6 +3864,20 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+// Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderZaiKey() {
+  const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';
+  $('zaiKey').value = typeof cfg.zai.apiKey === 'string' ? cfg.zai.apiKey : '';
+  $('zaiKey').placeholder = saved ? '••••••••' : '';
+  $('zaiKeyRemove').hidden = !saved;
+}
+$('zaiKey').oninput = () => {
+  if ($('zaiKey').value) cfg.zai.apiKey = $('zaiKey').value;
+  else if (cfg.zai.apiKeySet && cfg.zai.removing) cfg.zai.apiKey = '';
+  else delete cfg.zai.apiKey;
+  changed();
+};
+$('zaiKeyRemove').onclick = () => { markRemoving(cfg.zai); cfg.zai.apiKey = ''; $('zaiKey').value = ''; renderZaiKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -6001,6 +6019,7 @@ function bindForm() {
   renderSlack();
   renderTrello();
   renderOllamaKey();
+  renderZaiKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
@@ -6174,6 +6193,7 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.ollama ??= {};
+  cfg.zai ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
