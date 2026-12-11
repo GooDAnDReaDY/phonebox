@@ -74,3 +74,8 @@ A `pet.json` in the folder sets the pace and the transitions:
 
 The widget fetches an animation's frames when it first needs them and keeps them while there is room. Change a frame and
 the widget fetches it again on its next reload.
+
+## Ready-made characters
+
+- [Polvo](https://github.com/FabioCastilho/phonebox-pet-polvo): a pixel-art octopus with an animation for each state
+  (CC0). Copy its `polvo` folder into `pets` and type `polvo` in the **Character** option.
