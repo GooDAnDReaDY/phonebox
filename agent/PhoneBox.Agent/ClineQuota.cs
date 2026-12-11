@@ -16,8 +16,14 @@ internal static class ClineQuota
     /// <summary>The prefix the Cline CLI puts in front of its access token; the token itself follows it.</summary>
     internal const string TokenPrefix = "workos:";
 
-    /// <summary>The balance is in millionths of a dollar, like the credits the Cline CLI shows.</summary>
+    /// <summary>
+    /// The balance is in millionths of a dollar, like the credits the Cline CLI shows: the CLI divides the raw
+    /// number by a million and prints it with a dollar sign, and its account page calls it the credits balance.
+    /// </summary>
     internal const long Unit = 1_000_000;
+
+    /// <summary>The reply says nothing this version reads: not a failure of the request, but an unknown shape.</summary>
+    internal const string Unrecognized = "unrecognized";
 
     internal const string PlanPath = "/users/me/plan";
 
@@ -85,18 +91,21 @@ internal static class ClineQuota
     internal static string BalancePath(string accountId) => "/users/" + Uri.EscapeDataString(accountId) + "/balance";
 
     /// <summary>
-    /// The balance reply: <c>{"balance": number, "userId": string}</c>. The balance is in millionths of a dollar, so
-    /// the card shows the dollars left. The plan name comes from the plan reply and goes in the line under the card.
+    /// The balance reply: <c>{"balance": number, "userId": string}</c>, wrapped by the account API in
+    /// <c>{"success": true, "data": {...}}</c>. The balance is in millionths of a dollar, so the card shows the
+    /// dollars left. The plan name comes from the plan reply and goes in the line under the card.
     /// </summary>
     internal static Reply ParseBalance(string json, string? planName = null)
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(json); }
-        catch (JsonException) { return new Reply(null, "unrecognized"); }
+        catch (JsonException) { return new Reply(null, Unrecognized); }
         using (doc)
         {
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return new Reply(null, "unrecognized");
-            if (Finite(Prop(doc.RootElement, "balance")) is not { } balance) return new Reply(null, "unrecognized");
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return new Reply(null, Unrecognized);
+            if (Failed(doc.RootElement) is { } failure) return new Reply(null, failure);
+            var payload = Payload(doc.RootElement);
+            if (Finite(Prop(payload, "balance")) is not { } balance) return new Reply(null, Unrecognized);
             var usd = balance / (double)Unit;
             var plan = "$" + usd.ToString("0.00", CultureInfo.InvariantCulture) + " left";
             return new Reply(new Reading([], planName, plan), null);
@@ -104,8 +113,8 @@ internal static class ClineQuota
     }
 
     /// <summary>
-    /// The plan reply: <c>{"plan": {"displayName": ..., "name": ...}, ...}</c>. Only the name of the plan is read; the
-    /// period it runs to is not shown.
+    /// The plan reply: <c>{"plan": {"displayName": ..., "name": ...}, ...}</c>, wrapped by the account API in
+    /// <c>{"success": true, "data": {...}}</c>. Only the name of the plan is read; the period it runs to is not shown.
     /// </summary>
     internal static string? ParsePlanName(string json)
     {
@@ -114,7 +123,9 @@ internal static class ClineQuota
         catch (JsonException) { return null; }
         using (doc)
         {
-            var plan = Prop(doc.RootElement, "plan");
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            if (Failed(doc.RootElement) is not null) return null;
+            var plan = Prop(Payload(doc.RootElement), "plan");
             if (plan.ValueKind != JsonValueKind.Object) return null;
             foreach (var name in new[] { "displayName", "name", "id" })
             {
@@ -123,6 +134,29 @@ internal static class ClineQuota
             }
             return null;
         }
+    }
+
+    /// <summary>
+    /// The payload of a reply: the account API wraps its answers in <c>{"success": true, "data": {...}}</c>, so the
+    /// payload sits in "data". A bare payload (no wrapper) is read as it is.
+    /// </summary>
+    private static JsonElement Payload(JsonElement root)
+    {
+        var data = Prop(root, "data");
+        return data.ValueKind == JsonValueKind.Undefined ? root : data;
+    }
+
+    /// <summary>
+    /// The reason a reply gives when it fails, or null when it does not fail: <c>{"success": false, "error": ...}</c>.
+    /// Such a reply carries no reading, so the card shows the error instead of a number.
+    /// </summary>
+    private static string? Failed(JsonElement root)
+    {
+        if (Prop(root, "success").ValueKind != JsonValueKind.False) return null;
+        var error = Str(root, "error");
+        return string.IsNullOrWhiteSpace(error)
+            ? "Cline refused the request"
+            : "Cline refused the request: " + error.Trim();
     }
 
     private static JsonElement Prop(JsonElement e, string name) =>

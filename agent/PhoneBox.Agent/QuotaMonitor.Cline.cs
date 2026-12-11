@@ -145,8 +145,10 @@ public sealed partial class QuotaMonitor
             if (reply.Reading is not { } reading)
             {
                 log.LogDebug("cline quota: {Msg}", reply.Error ?? "unrecognized reply");
-                _cline = KeepCline("Cline sent a quota reply this version doesn't recognize");
-                return (ClineResult.Unrecognized, null);
+                // A reply that says it failed names the reason; a shape this version does not know gets the usual text.
+                var refused = reply.Error is { Length: > 0 } && reply.Error != ClineQuota.Unrecognized;
+                _cline = KeepCline(refused ? reply.Error! : "Cline sent a quota reply this version doesn't recognize");
+                return (refused ? ClineResult.Failed : ClineResult.Unrecognized, null);
             }
             _cline = new QuotaProvider("cline", ClineName, reading.Plan ?? "Cline", reading.Limits, reading.Extra, nowMs, null);
             return (ClineResult.Ok, null);

@@ -104,10 +104,33 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public void TheWrappedBalanceIsReadAsDollars()
+    {
+        // the account API wraps its answers in {"success": true, "data": {...}}
+        var reply = ClineQuota.ParseBalance(
+            "{\"success\":true,\"data\":{\"balance\":12400000,\"userId\":\"usr-01TEST\"}}", "Pro");
+        Assert.NotNull(reply.Reading);
+        Assert.Equal("$12.40 left", reply.Reading!.Value.Plan);
+        Assert.Equal("Pro", reply.Reading.Value.Extra);
+        Assert.Empty(reply.Reading.Value.Limits);
+    }
+
+    [Fact]
+    public void AFailedReplyIsAnError()
+    {
+        // {"success": false} carries no reading, so the card shows the error instead of a number
+        var reply = ClineQuota.ParseBalance(
+            "{\"success\":false,\"error\":\"Not enough credits available\"}");
+        Assert.Null(reply.Reading);
+        Assert.Contains("Not enough credits available", reply.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ABadReplyIsNoReading()
     {
         Assert.Null(ClineQuota.ParseBalance("not json").Reading);
         Assert.Null(ClineQuota.ParseBalance("{\"balance\":\"12\"}").Reading);
+        Assert.Null(ClineQuota.ParseBalance("{\"success\":true,\"data\":{\"balance\":\"12\"}}").Reading);
     }
 
     [Fact]
@@ -119,13 +142,23 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public void TheWrappedPlanNameIsRead()
+    {
+        // the account API wraps its answers in {"success": true, "data": {...}}
+        Assert.Equal("ClinePass Monthly", ClineQuota.ParsePlanName(
+            "{\"success\":true,\"data\":{\"plan\":{\"id\":\"plan-1\",\"displayName\":\"ClinePass Monthly\",\"interval\":\"Monthly\"},\"planHistoryId\":\"history-1\",\"subscriptionId\":\"sub-1\",\"userId\":\"usr-01TEST\"}}"));
+        Assert.Null(ClineQuota.ParsePlanName("{\"success\":false,\"error\":\"Not signed in\"}"));
+    }
+
+    [Fact]
     public async Task ASignedInAccountPublishesTheBalance()
     {
         WriteSignIn();
         var (agent, http, log) = Agent();
+        // the account API wraps its answers in {"success": true, "data": {...}}
         http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
-            ? Json("{\"plan\":{\"displayName\":\"Pro\"}}")
-            : Json("{\"balance\":12400000,\"userId\":\"usr-01TEST\"}");
+            ? Json("{\"success\":true,\"data\":{\"plan\":{\"id\":\"plan-1\",\"displayName\":\"Pro\",\"interval\":\"Monthly\"},\"planHistoryId\":\"history-1\",\"subscriptionId\":\"sub-1\",\"userId\":\"usr-01TEST\"}}")
+            : Json("{\"success\":true,\"data\":{\"balance\":12400000,\"userId\":\"usr-01TEST\"}}");
         await agent.ClineTickAsync(Now, default);
 
         var cline = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline");
@@ -136,6 +169,19 @@ public sealed class ClineQuotaTests : IDisposable
         var published = JsonSerializer.Serialize(agent.Snapshot(Now), ConfigStore.WriteOpts);
         Assert.DoesNotContain(Token, published, StringComparison.Ordinal);
         Assert.DoesNotContain(log.Lines, line => line.Contains(Token, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AFailedReplyShowsTheErrorOnTheCard()
+    {
+        WriteSignIn();
+        var (agent, http, _) = Agent();
+        http.Reply = _ => Json("{\"success\":false,\"error\":\"Not enough credits available\"}");
+        await agent.ClineTickAsync(Now, default);
+
+        var cline = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline");
+        Assert.Contains("Not enough credits available", cline.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("$", cline.Plan, StringComparison.Ordinal);
     }
 
     [Fact]
