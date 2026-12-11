@@ -53,6 +53,9 @@ public sealed partial class GiteaConfig
     /// <summary>Whether the host names this computer or the local network, where plain http is allowed.</summary>
     internal static bool LocalAddress(string host)
     {
+        // The trailing dot of a fully written address is trimmed first: without it the address is no IP address any
+        // more, and a public one would pass as the local network.
+        host = host.TrimEnd('.');
         if (System.Net.IPAddress.TryParse(host, out var ip)) return System.Net.IPAddress.IsLoopback(ip) || FeedHttp.IsPrivate(ip);
         return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || FeedHttp.IsLocalName(host);
     }
@@ -80,15 +83,14 @@ public sealed partial class GiteaConfig
     internal static bool KeepSecrets(AgentConfig? proposed, GiteaConfig stored)
     {
         if (proposed?.Gitea is not { } gitea) return false;
-        // A token belongs to one server: when the address changes, the stored token is not kept, or it would be sent to
-        // the new server.
-        if (!SameHost(gitea.Host, stored.Host))
-        {
-            gitea.Token = null;
-            return false;
-        }
-        if (gitea.Token is null && stored.Token is not null) { gitea.Token = stored.Token; return true; }
-        return false;
+        // A token typed in the save belongs to the server that is written down now, and stays.
+        if (gitea.Token is not null) return false;
+        // A token belongs to one server: when the address changes, the stored token is not kept, or it would be sent
+        // to the new server.
+        if (stored.Token is null) return false;
+        if (!SameHost(gitea.Host, stored.Host)) { gitea.Token = null; return false; }
+        gitea.Token = stored.Token;
+        return true;
     }
 
     /// <summary>Whether the two addresses name the same server.</summary>

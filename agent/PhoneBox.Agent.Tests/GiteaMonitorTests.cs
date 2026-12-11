@@ -268,6 +268,34 @@ public sealed class GiteaMonitorTests : IDisposable
         Assert.Equal(Token, same.Gitea.Token);
     }
 
+    [Fact]
+    public void AChangedServerAddressDropsOnlyTheStoredToken()
+    {
+        var stored = new GiteaConfig { Enabled = true, Host = Host, Token = Token };
+        const string typed = "fedcba9876543210fedcba9876543210fedcba98";
+
+        // a token typed in the same save belongs to the new server and stays
+        var proposed = new AgentConfig { Gitea = new GiteaConfig { Enabled = true, Host = "https://other.example.com", Token = typed } };
+        Assert.False(GiteaConfig.KeepSecrets(proposed, stored));
+        Assert.Equal(typed, proposed.Gitea.Token);
+
+        // the first setup: there is no stored token, and the typed one is not lost either
+        var first = new AgentConfig { Gitea = new GiteaConfig { Enabled = true, Host = "https://other.example.com", Token = typed } };
+        Assert.False(GiteaConfig.KeepSecrets(first, new GiteaConfig { Enabled = true }));
+        Assert.Equal(typed, first.Gitea.Token);
+    }
+
+    [Fact]
+    public void APublicAddressWithATrailingDotIsNotLocal()
+    {
+        // the dot of a fully written address does not turn a public address into a local one
+        Assert.False(GiteaConfig.LocalAddress("8.8.8.8."));
+        Assert.Null(GiteaConfig.CleanHost("http://8.8.8.8./"));
+        // and a local one stays local
+        Assert.True(GiteaConfig.LocalAddress("127.0.0.1."));
+        Assert.NotNull(GiteaConfig.CleanHost("http://127.0.0.1./"));
+    }
+
     [Theory]
     [InlineData("https://gitea.example.com")]
     [InlineData("http://127.0.0.1:3000")]
