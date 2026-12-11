@@ -147,6 +147,11 @@ for about 10 seconds after it leaves the phone's screen, like any camera), under
 as the screen, and the tab's sound keeps playing on the computer. Shared tabs run no ffmpeg, so they don't count
 toward the 4 cameras above; up to 4 tabs play at the same time, apart from them.
 
+A browser extension can send a tab's video instead of the **Share a tab** page, with no sharing bar in the browser.
+PhoneBox trusts none by itself: type the extension's ID, as `chrome://extensions` shows it, into **Browser extensions
+allowed to send a tab** under the screen switch. A listed extension may only send pictures for browser-tab cameras and
+read their list, on this computer; clear the line to shut it out.
+
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
 and your servers' sounds, played in your call with a tap), the chat and screen share. Setting it up, and what each

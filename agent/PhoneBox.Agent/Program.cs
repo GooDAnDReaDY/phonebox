@@ -878,6 +878,9 @@ app.MapPost("/api/camera/tab", async (string? id, HttpRequest req, CameraFeeds c
     var (status, wanted) = cameras.PushTab(id, jpeg);
     return Results.Json(new { wanted }, statusCode: status);
 });
+// The browser-tab cameras, for a browser extension the user listed in the camera settings (local port only, like the pictures)
+app.MapGet("/api/camera/tabs", (HttpRequest req, CameraFeeds cameras) =>
+    req.HttpContext.Connection.LocalPort != Port ? Results.NotFound() : Results.Json(cameras.TabSources()));
 app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
     feeds.Open(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 

@@ -395,6 +395,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   way, and sends no more once the agent answers that none is wanted. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
+- **A browser extension you list for a browser tab** (off by default): **Browser extensions allowed to send a tab**
+  in **Settings › General › Cameras** is empty unless you type in an extension's ID (from `chrome://extensions`).
+  An extension listed there may send this computer's agent pictures for a browser-tab camera, and read the list of
+  browser-tab cameras (their names and pictures a second), on this computer's own port (127.0.0.1) only, never over
+  USB or Wi-Fi, and nothing else: not the settings, the other cameras or the phone. Its pictures follow the same
+  rules and switches as the **Share a tab** page's above. PhoneBox ships no extension and trusts none by itself;
+  clearing the list or turning the screen switch off shuts the extension out at once.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the

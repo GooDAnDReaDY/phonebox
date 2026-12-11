@@ -787,6 +787,9 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button class="btn sm" id="cameraAddTab" data-i18n="s.camera.addTab">＋ Add a browser tab</button>
           </div>
           <p class="hint" style="margin:8px 0 0" data-i18n="s.camera.tabHint">A browser tab shows only the tab you pick, and it can stay behind other windows. A PhoneBox page sends its picture, so keep that page open in Chrome or Edge on this computer. The tab’s sound keeps playing here.</p>
+          <div class="field" style="margin:12px 0 0"><label for="cameraExtensions" data-i18n="s.camera.extensions">Browser extensions allowed to send a tab (one ID per line)</label>
+            <textarea id="cameraExtensions" data-bind="cameras.extensions" data-type="lines" rows="2" spellcheck="false" autocomplete="off" placeholder="abcdefghijklmnopabcdefghijklmnop"></textarea></div>
+          <p class="hint" style="margin:4px 0 0" data-i18n="s.camera.extensionsHint">Empty unless you add one. An extension listed by its ID (as chrome://extensions shows it) may send pictures to browser-tab cameras and read their names, on this computer only, and nothing else: not the settings, the other cameras or the phone. List only an extension you installed and trust; clear the line to shut it out.</p>
         </div>
       </div>
 

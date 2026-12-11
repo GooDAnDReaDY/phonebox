@@ -98,11 +98,22 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         else
         {
             var host = ctx.Request.Host.Host;
-            if ((host != "127.0.0.1" && host != "localhost") || (origin != "" && !sameOrigins.Contains(origin))
+            // a browser extension the user listed in the camera settings (#1570): the browser-tab camera's two paths only
+            var extension = origin != "" && CameraFeeds.ExtensionAllowed(config.Get().Cameras, origin, ctx.Request.Path);
+            if ((host != "127.0.0.1" && host != "localhost") || (origin != "" && !sameOrigins.Contains(origin) && !extension)
                 || IsBridgePath(ctx.Request.Path)
-                || (!spotifyCallback(ctx) && BrowserGuard.IsForeign(ctx.Request.Headers["Sec-Fetch-Site"], ctx.Request.Headers["Sec-Fetch-Mode"], ctx.Request.Method, ctx.Request.Path)))
+                || (!spotifyCallback(ctx) && !extension && BrowserGuard.IsForeign(ctx.Request.Headers["Sec-Fetch-Site"], ctx.Request.Headers["Sec-Fetch-Mode"], ctx.Request.Method, ctx.Request.Path)))
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            if (extension)
+            {
+                // a listed extension is not the phone: its headers must not mark a phone as connected, register a device
+                // or set the app version, whatever it sends
+                ctx.Response.Headers.CacheControl = "no-store";
+                ctx.Response.Headers["X-Frame-Options"] = "DENY";
+                await next();
                 return;
             }
         }

@@ -1437,6 +1437,10 @@ public sealed partial class ConfigStore(string path)
         foreach (var cam in cfg.Cameras.Sources)
             if (cam.Kind == CameraFeeds.RtspKind && !CameraFeeds.ValidUrl(cam.Url))
                 return $"Camera '{(cam.Name.Length > 0 ? cam.Name : "(no name)")}': the address must start with rtsp:// or rtsps://";
+        if (cfg.Cameras.Extensions.Count > CameraFeeds.MaxExtensions) return $"There are more than {CameraFeeds.MaxExtensions} browser extensions";
+        foreach (var ext in cfg.Cameras.Extensions)
+            if (CameraFeeds.ExtensionOrigin(ext) != ext)
+                return $"Browser extension '{ext}': an extension ID is 32 letters from a to p, as chrome://extensions shows it";
         if (cfg.Weather.Lat is < -90 or > 90 || cfg.Weather.Lon is < -180 or > 180) return "Invalid weather location";
         if (!HhMm().IsMatch(cfg.Night.Start ?? "") || !HhMm().IsMatch(cfg.Night.End ?? "")) return "Night mode times must be in HH:MM format";
 
@@ -1737,6 +1741,11 @@ public sealed partial class ConfigStore(string path)
         var screens = 0;
         c.Cameras.Sources = (c.Cameras.Sources ?? []).Where(x => x is not null
             && (x.Kind?.Trim() == CameraFeeds.DesktopKind ? screens++ == 0 : x.Kind?.Trim() == CameraFeeds.TabKind || !string.IsNullOrWhiteSpace(x.Url))).Take(100).ToList();
+        // an extension the user trusts to send a tab: kept as chrome-extension://<id> whether the ID was typed with it or not;
+        // anything else stays as typed so the save can say which line is wrong (and the gate never matches it)
+        c.Cameras.Extensions = (c.Cameras.Extensions ?? []).Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => CameraFeeds.ExtensionOrigin(x) ?? (x.Trim() is { Length: > 100 } longExt ? longExt[..100] : x.Trim()))
+            .Distinct(StringComparer.Ordinal).Take(100).ToList();
         var cameraIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var cam in c.Cameras.Sources)
         {

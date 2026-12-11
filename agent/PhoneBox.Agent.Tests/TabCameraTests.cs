@@ -234,6 +234,21 @@ public sealed class TabCameraTests : IDisposable
     }
 
     [Fact]
+    public void AListedExtensionSeesTheTabCamerasOnlyWhileTheScreenSwitchIsOn()
+    {
+        // #1570: turning the screen switch off shuts a listed extension out of the names as well as the pictures
+        using var on = Make(Store(desktop: true));
+        var list = System.Text.Json.JsonSerializer.SerializeToElement(on.TabSources());
+        Assert.True(list.GetProperty("on").GetBoolean());
+        Assert.Equal("tab000001", list.GetProperty("tabs")[0].GetProperty("Id").GetString());
+
+        using var off = Make(Store(desktop: false));
+        list = System.Text.Json.JsonSerializer.SerializeToElement(off.TabSources());
+        Assert.False(list.GetProperty("on").GetBoolean());
+        Assert.Equal(0, list.GetProperty("tabs").GetArrayLength());
+    }
+
+    [Fact]
     public void ARequestForTheRtspCameraBeforeItBecameATabDoesntCount()
     {
         // config.json edited by hand: the same id was an RTSP camera a widget was showing

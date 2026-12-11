@@ -338,3 +338,18 @@ test('settings: a browser tab is added with no address, opens its share page, an
   await page.locator('#canvas [title="Camera"]').click();
   await expect(page.locator('#inspector select').first().locator('option', { hasText: 'Browser tab' })).toHaveCount(2);
 });
+
+test('settings: the browser extensions allowed to send a tab start empty and are saved one per line', async ({ page }) => {
+  await show(page, { widget: {}, cameras: [] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#general');
+  const box = page.locator('#cameraExtensions');
+  await expect(box).toBeVisible();
+  await expect(box).toHaveValue('');
+  await expect(page.getByText('Browser extensions allowed to send a tab (one ID per line)')).toBeVisible();
+  await box.fill('abcdefghijklmnopabcdefghijklmnop\n\n abcdefghijklmnopabcdefghijklmnop \nponmlkjihgfedcbaponmlkjihgfedcba');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).cameras.extensions);
+  expect(saved).toEqual(['abcdefghijklmnopabcdefghijklmnop', 'ponmlkjihgfedcbaponmlkjihgfedcba']);
+});

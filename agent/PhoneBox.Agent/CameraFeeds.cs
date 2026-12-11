@@ -20,6 +20,12 @@ public sealed class CameraConfig
     /// <summary>The screen also goes to a phone on the paired Wi-Fi link; without it, only over USB.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool DesktopOverWifi { get; set; }
+    /// <summary>
+    /// Browser extensions the user trusts to send a tab (#1570), as <c>chrome-extension://&lt;id&gt;</c>: empty by default,
+    /// and only an ID the user typed in. One listed here may reach only <see cref="CameraFeeds.ExtensionPath"/> on this
+    /// computer's port, with the same rules as the /cast page (<see cref="CameraFeeds.PushTab"/>).
+    /// </summary>
+    public List<string> Extensions { get; set; } = [];
 }
 
 public sealed class CameraSource
@@ -63,6 +69,26 @@ public sealed partial class CameraFeeds : IDisposable
     /// <summary>The screen and a shared tab show what is on this computer: both need the screen switch (and its Wi-Fi
     /// switch), and the panel marks both with the "Screen" sign.</summary>
     public static bool ShowsComputer(string? kind) => kind is DesktopKind or TabKind;
+    /// <summary>At most this many browser extensions may be listed in <see cref="CameraConfig.Extensions"/>.</summary>
+    public const int MaxExtensions = 8;
+    private const string ExtensionScheme = "chrome-extension://";
+    /// <summary>
+    /// A Chrome extension's origin from what the user typed: its ID (32 letters a to p, as chrome://extensions shows it),
+    /// or the ID with chrome-extension:// in front. Null when it isn't one.
+    /// </summary>
+    public static string? ExtensionOrigin(string? typed)
+    {
+        var id = (typed ?? "").Trim().ToLowerInvariant();
+        if (id.StartsWith(ExtensionScheme, StringComparison.Ordinal)) id = id[ExtensionScheme.Length..].TrimEnd('/');
+        return ExtensionId().IsMatch(id) ? ExtensionScheme + id : null;
+    }
+    /// <summary>The only paths a listed extension may reach: a tab's pictures and the list of tab cameras.</summary>
+    public static bool ExtensionPath(PathString path) =>
+        path.Equals("/api/camera/tab", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/camera/tabs", StringComparison.OrdinalIgnoreCase);
+    /// <summary>True when this browser origin is an extension the user listed and the path is one it may reach.</summary>
+    public static bool ExtensionAllowed(CameraConfig cameras, string origin, PathString path) =>
+        origin.StartsWith(ExtensionScheme, StringComparison.Ordinal) && ExtensionPath(path)
+        && cameras.Extensions.Contains(origin, StringComparer.Ordinal);
     /// <summary>The largest picture a shared tab may send (the same cap as one ffmpeg frame).</summary>
     public const int MaxTabFrame = JpegSplitter.DefaultMax;
     public const int MaxCameras = 8;
@@ -233,6 +259,19 @@ public sealed partial class CameraFeeds : IDisposable
         }
     }
 
+    /// <summary>The browser-tab cameras a listed extension may send to (local port only): whether the screen switch is on,
+    /// and each tab camera's id, name and pictures a second. No address: a tab has none. With the screen switch off the
+    /// list is empty: the switch shuts the extension out of the names as well as the pictures.</summary>
+    public object TabSources()
+    {
+        var cameras = _config.Get().Cameras;
+        return new
+        {
+            on = cameras.Desktop,
+            tabs = cameras.Desktop ? cameras.Sources.Where(s => s.Kind == TabKind).Select(s => new { s.Id, s.Name, s.Fps }).ToList() : [],
+        };
+    }
+
     /// <summary>
     /// A whole JPEG within the size cap: SOI, then well-formed header segments with a frame header (SOF) of a non-empty
     /// size, then a scan header followed by image data, and EOI at the end. Only the headers are walked, never the data.
@@ -394,6 +433,8 @@ public sealed partial class CameraFeeds : IDisposable
         return text.Length > 300 ? text[..300] : text;
     }
 
+    [GeneratedRegex("^[a-p]{32}$")]
+    private static partial Regex ExtensionId();
     [GeneratedRegex(@"://[^/\s@?#]*@")]
     private static partial Regex UserInfo();
     [GeneratedRegex(@"((?:pass(?:word)?|pwd|token|key|auth|secret)=)[^&\s]*", RegexOptions.IgnoreCase)]
