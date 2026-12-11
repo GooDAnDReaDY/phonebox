@@ -50,6 +50,56 @@ public sealed class GrokQuotaTests : IDisposable
         Assert.Equal("SuperGrok", auth.SignIn.PlanFallback);
     }
 
+    // #1558: an earlier account's entry stays in auth.json after `grok login` with another one; the CLI uses the entry
+    // it refreshed last, which expires last
+    private const string TwoAccounts = """
+        {
+          "https://auth.x.ai::old-client": {"key":"free-bearer","refresh_token":"r1","expires_at":"2026-11-22T08:00:00Z",
+            "auth_mode":"oidc","email":"free@example.test","team_id":"t1","user_id":"u1"},
+          "https://auth.x.ai::new-client": {"key":"super-bearer","refresh_token":"r2","expires_at":"2026-11-27T10:00:00Z",
+            "auth_mode":"oidc","email":"super@example.test","team_id":"t2","user_id":"u2"}
+        }
+        """;
+
+    [Fact]
+    public void OfSeveralSignInsTheOneThatExpiresLastIsUsed()
+    {
+        Assert.Equal("super-bearer", GrokQuota.ReadAuth(TwoAccounts, Now).SignIn!.Token);
+
+        // whatever the order in the file
+        using var doc = JsonDocument.Parse(TwoAccounts);
+        var reversed = "{" + string.Join(",", doc.RootElement.EnumerateObject().Reverse()
+            .Select(p => JsonSerializer.Serialize(p.Name) + ":" + p.Value.GetRawText())) + "}";
+        Assert.Equal("super-bearer", GrokQuota.ReadAuth(reversed, Now).SignIn!.Token);
+
+        // an expired newer entry does not hide a usable one, and a later legacy entry does not beat a SuperGrok one
+        var mixed = """
+            {
+              "https://auth.x.ai::a": {"key":"usable-bearer","expires_at":"2026-11-22T08:00:00Z","auth_mode":"oidc"},
+              "https://auth.x.ai::b": {"key":"broken-bearer","expires_at":"not a date","auth_mode":"oidc"},
+              "https://accounts.x.ai/sign-in": {"key":"legacy-bearer","expires_at":"2026-12-30T00:00:00Z","auth_mode":"oidc"},
+              "https://auth.x.ai::c": {"key":"expired-bearer","expires_at":"2026-11-20T11:59:30Z","auth_mode":"oidc"}
+            }
+            """;
+        Assert.Equal("usable-bearer", GrokQuota.ReadAuth(mixed, Now).SignIn!.Token);
+    }
+
+    [Fact]
+    public async Task TheNewestSignInIsTheOneSentToGrok()
+    {
+        WriteAuth(TwoAccounts);
+        var (agent, http, _) = Agent();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/settings", StringComparison.Ordinal)
+            ? Json("""{"subscription_tier_display":"SuperGrok"}""")
+            : Json("""{"config":{"creditUsagePercent":45.596880995111086,"currentPeriod":{"start":"2026-11-16T11:14:57Z","end":"2026-11-23T11:14:57Z"}}}""");
+        await agent.GrokTickAsync(Now, default);
+
+        Assert.All(http.Tokens, t => Assert.Equal("super-bearer", t));
+        var grok = Assert.Single(agent.Snapshot(Now), p => p.Id == "grok");
+        Assert.Equal("SuperGrok", grok.Plan);
+        Assert.Equal(45.6, Math.Round(Assert.Single(grok.Limits).Percent, 1));
+    }
+
     [Fact]
     public void ExpiredAndCookieTokensAreNotUsable()
     {

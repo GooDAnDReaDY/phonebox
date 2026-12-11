@@ -36,7 +36,9 @@ internal static class GrokQuota
 
     /// <summary>
     /// Picks the SuperGrok entry (<c>https://auth.x.ai::…</c>), then the legacy
-    /// <c>https://accounts.x.ai/sign-in</c> entry. An expired entry is not returned.
+    /// <c>https://accounts.x.ai/sign-in</c> entry. An expired entry is not returned. Of several usable entries of the
+    /// same kind the one that expires last is taken: it is the sign-in the Grok CLI refreshed most recently, while an
+    /// older account's entry stays in the file (#1558).
     /// A management key (<c>xai-</c>) or a cookie header is ignored.
     /// </summary>
     internal static Auth ReadAuth(string json, long nowMs)
@@ -48,6 +50,7 @@ internal static class GrokQuota
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return new Auth(AuthKind.None, null);
             SignIn? preferred = null, legacy = null;
+            long preferredExp = long.MinValue, legacyExp = long.MinValue;
             var expired = false;
             foreach (var prop in doc.RootElement.EnumerateObject())
             {
@@ -55,13 +58,15 @@ internal static class GrokQuota
                 var where = prop.Name.StartsWith("https://auth.x.ai::", StringComparison.Ordinal) ? 1
                     : prop.Name == "https://accounts.x.ai/sign-in" ? 2 : 0;
                 if (where == 0) continue;
-                switch (Classify(prop.Value, nowMs))
+                switch (Classify(prop.Value, nowMs, out var exp))
                 {
-                    case EntryKind.Ready when where == 1 && preferred is null:
+                    case EntryKind.Ready when where == 1 && (preferred is null || exp > preferredExp):
                         preferred = ToSignIn(prop.Value);
+                        preferredExp = exp;
                         break;
-                    case EntryKind.Ready when where == 2 && legacy is null:
+                    case EntryKind.Ready when where == 2 && (legacy is null || exp > legacyExp):
                         legacy = ToSignIn(prop.Value);
+                        legacyExp = exp;
                         break;
                     case EntryKind.Expired:
                         expired = true;
@@ -147,11 +152,13 @@ internal static class GrokQuota
 
     private enum EntryKind { Skip, Expired, Ready }
 
-    private static EntryKind Classify(JsonElement entry, long nowMs)
+    private static EntryKind Classify(JsonElement entry, long nowMs, out long exp)
     {
+        exp = 0;
         var token = Str(entry, "key");
         if (string.IsNullOrEmpty(token) || Rejected(token)) return EntryKind.Skip;
-        if (IsoMs(Str(entry, "expires_at") ?? Str(entry, "expiresAt")) is not { } exp) return EntryKind.Skip;
+        if (IsoMs(Str(entry, "expires_at") ?? Str(entry, "expiresAt")) is not { } expires) return EntryKind.Skip;
+        exp = expires;
         return exp - nowMs < TokenMarginMs ? EntryKind.Expired : EntryKind.Ready;
     }
 
