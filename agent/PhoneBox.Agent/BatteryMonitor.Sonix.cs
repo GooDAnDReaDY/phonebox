@@ -122,9 +122,10 @@ public sealed partial class BatteryMonitor
     /// is asleep answers nothing: it is asked a few times, with a pause in between. The setting can be turned off
     /// while the keyboard is read: then no request is made, not before the first try and not after a pause either.
     /// </summary>
-    internal static int? ReadSonixLevel(Func<bool>? stillEnabled, long deadline, Func<int?> ask, Func<bool>? stop = null)
+    internal static int? ReadSonixLevel(Func<bool>? stillEnabled, long deadline, Func<int?> ask, Func<bool>? stop = null,
+        int attempts = SonixAttempts)
     {
-        for (var attempt = 0; attempt < SonixAttempts; attempt++)
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             // the setting can be turned off while the keyboards are read: no more requests then
             if (SonixStopped(stillEnabled)) return null;
@@ -158,6 +159,7 @@ public sealed partial class BatteryMonitor
 
             try
             {
+                var dongles = new List<string>();
                 var ifData = new SP_DEVICE_INTERFACE_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>() };
                 var devData = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
                 for (uint i = 0; Environment.TickCount64 < deadline; i++)
@@ -194,12 +196,29 @@ public sealed partial class BatteryMonitor
                         // One dongle exposes the collection once: it is asked once.
                         var physicalId = GetPhysicalDeviceId(path, devData.DevInst);
                         if (!handledDevices.Add(physicalId)) continue;
-                        // the setting can be turned off while the scan runs: no more requests then
-                        if (SonixStopped(stillEnabled)) break;
-                        if (ReadSonixDevice(path, infoHandle, deadline, stillEnabled) is { } device) readings.Add(device);
+                        dongles.Add(path);
                     }
                     catch (Exception ex) { lastError ??= ex.Message; }
                     finally { Marshal.FreeHGlobal(mem); }
+                }
+
+                // Every dongle is asked once first: a dongle that does not answer must not take the whole budget
+                // before the next one is read.
+                var pending = new List<string>();
+                foreach (var path in dongles)
+                {
+                    if (Environment.TickCount64 >= deadline) break;
+                    // the setting can be turned off while the scan runs: no more requests then
+                    if (SonixStopped(stillEnabled)) break;
+                    if (ReadSonixDevice(path, deadline, stillEnabled, 1) is { } device) readings.Add(device);
+                    else pending.Add(path);
+                }
+                // The dongles that did not answer are asked again, with a pause in between.
+                foreach (var path in pending)
+                {
+                    if (Environment.TickCount64 >= deadline) break;
+                    if (SonixStopped(stillEnabled)) break;
+                    if (ReadSonixDevice(path, deadline, stillEnabled, SonixAttempts - 1) is { } device) readings.Add(device);
                 }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
@@ -213,8 +232,11 @@ public sealed partial class BatteryMonitor
     }
 
     /// <summary>The battery of the keyboard on one dongle, or null when it does not answer.</summary>
-    private static DeviceBattery? ReadSonixDevice(string path, SafeFileHandle infoHandle, long deadline, Func<bool>? stillEnabled)
+    private static DeviceBattery? ReadSonixDevice(string path, long deadline, Func<bool>? stillEnabled, int attempts)
     {
+        // the name of the keyboard is in the dongle, and the dongle is asked in the second pass as well
+        using var infoHandle = CreateFileW(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (infoHandle.IsInvalid) return null;
         // GENERIC_READ | GENERIC_WRITE, shared so that the keyboard's own software keeps its handle, overlapped so
         // every call can time out.
         using var handle = CreateFileW(path, 0xC0000000u, 3, IntPtr.Zero, 3, 0x40000000u, IntPtr.Zero);
@@ -240,7 +262,7 @@ public sealed partial class BatteryMonitor
                 return value;
             }
             return null;
-        }, () => stop);
+        }, () => stop, attempts);
         if (level is null) return null;
 
         var sb = new StringBuilder(256);
