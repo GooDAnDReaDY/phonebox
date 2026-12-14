@@ -12,6 +12,7 @@ namespace PhoneBox.Agent;
 public sealed partial class QuotaMonitor
 {
     private readonly Dictionary<string, QuotaMonitor> _extraAccounts = [];
+    private readonly Dictionary<string, string?> _extraAccountKeys = []; // the key each reader was made with
     private volatile IReadOnlyList<QuotaProvider> _extraAccountView = [];
 
     /// <summary>
@@ -22,14 +23,15 @@ public sealed partial class QuotaMonitor
     {
         var view = new List<QuotaProvider>();
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var clock = System.Diagnostics.Stopwatch.StartNew(); // each account gets the time its own request starts
         foreach (var a in accounts)
         {
             if (!QuotaAccount.Providers.Contains(a.Provider)) continue;
-            if (!IsProviderEnabled(a.Provider)) continue;
-            // one reader per account, so that a new key or a new label starts a reader of its own
-            var key = Fingerprint(a.Provider + "|" + a.Label + "|" + (a.ApiKey ?? ""));
+            // one reader per account, kept across a rename and while its provider is hidden, so a refused key is not
+            // asked again just because a label changed or a widget was switched off and on; a new key starts a new reader
+            var key = a.Provider + "|" + (a.Id.Length > 0 ? a.Id : a.Label);
             keep.Add(key);
-            if (!_extraAccounts.TryGetValue(key, out var m))
+            if (!_extraAccounts.TryGetValue(key, out var m) || !_extraAccountKeys.TryGetValue(key, out var made) || !string.Equals(made, a.ApiKey, StringComparison.Ordinal))
             {
                 // each reader asks its own provider with the key of this account
                 m = a.Provider switch
@@ -46,7 +48,9 @@ public sealed partial class QuotaMonitor
                     _ => new QuotaMonitor(log) { HttpHandler = HttpHandler },
                 };
                 _extraAccounts[key] = m;
+                _extraAccountKeys[key] = a.ApiKey;
             }
+            if (!IsProviderEnabled(a.Provider)) continue;
             if (string.IsNullOrWhiteSpace(a.ApiKey))
             {
                 // an account without a key is asked nothing: its card says so
@@ -55,13 +59,17 @@ public sealed partial class QuotaMonitor
                 { Id = a.Provider + "@" + a.Label, Name = QuotaAccount.NameOf(a.Provider) + " · " + a.Label });
                 continue;
             }
-            try { await TickAccountAsync(m, a.Provider, nowMs, ct); }
+            try { await TickAccountAsync(m, a.Provider, nowMs + clock.ElapsedMilliseconds, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { log.LogWarning("quota ({Provider} {Label}): {Msg}", a.Provider, a.Label, ex.Message); }
             if (AccountReading(m, a.Provider) is not { } reading) continue;
             view.Add(reading with { Id = a.Provider + "@" + a.Label, Name = reading.Name + " · " + a.Label });
         }
-        foreach (var gone in _extraAccounts.Keys.Where(k => !keep.Contains(k)).ToList()) _extraAccounts.Remove(gone);
+        foreach (var gone in _extraAccounts.Keys.Where(k => !keep.Contains(k)).ToList())
+        {
+            _extraAccounts.Remove(gone);
+            _extraAccountKeys.Remove(gone);
+        }
         _extraAccountView = view;
     }
 

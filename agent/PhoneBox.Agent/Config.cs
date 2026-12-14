@@ -371,7 +371,8 @@ public sealed class AgentConfig
         {
             "codexbar" or "quotas" => WidgetIncludesProvider(w, id),
             "clock" => w.Bool("status") != false && WidgetIncludesProvider(w, id),
-            "quotaring" => w.Str("provider") == id,
+            // a ring set to an account ("zai@work") shows that provider's quota too
+            "quotaring" => (w.Str("provider") ?? "").Split('@')[0] == id,
             _ => false,
         });
 
@@ -1523,13 +1524,19 @@ public sealed class QuotaAccountsConfig
     {
         if (proposed?.QuotaAccounts is not { } accounts || stored.QuotaAccounts is not { } current) return false;
         var kept = false;
-        foreach (var account in accounts)
+        var used = new HashSet<QuotaAccount>(); // a stored account gives its key to one row only
+        foreach (var account in accounts.OfType<QuotaAccount>())
         {
             if (account.ApiKey is not null) continue; // the page sent a key: that one is used
-            // the account's own id first: a label the user changed does not lose the key
-            var match = current.FirstOrDefault(c => c.Id.Length > 0 && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase))
-                ?? current.FirstOrDefault(c => c.Provider == account.Provider && c.Label == account.Label);
+            // the account's own id first, but only within its provider: a row changed from Z.ai to Ollama must not carry
+            // the Z.ai key along (it would be sent to ollama.com); a label the user changed keeps the key
+            var match = current.FirstOrDefault(c => !used.Contains(c) && c.Id.Length > 0
+                    && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase))
+                ?? current.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.Label, account.Label, StringComparison.OrdinalIgnoreCase));
             if (match?.ApiKey is null) continue;
+            used.Add(match);
             account.ApiKey = match.ApiKey;
             kept = true;
         }
@@ -1904,6 +1911,9 @@ public sealed partial class ConfigStore(string path)
         foreach (var r in cfg.Rules ?? [])
             if (r is not null && (RuleConfig.Triggers.Contains(r.When) || RuleCondition.Groups.Contains(r.When)) && RuleProblem(r) is { } ruleProblem)
                 return ruleProblem;
+        // two rows whose labels differ only in case are the same account: Normalize would drop the later one and its key
+        if (DuplicateQuotaLabel(cfg.QuotaAccounts) is { } duplicate)
+            return $"The other accounts have two rows for {QuotaAccount.NameOf((duplicate.Provider ?? "").Trim())} labelled '{duplicate.Label}': give one of them another label";
         var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
@@ -1937,6 +1947,19 @@ public sealed partial class ConfigStore(string path)
             RefreshLocked();
             cfg.Plugins = _config.Plugins;
             savedVersion = WriteLocked(cfg);
+        }
+        return null;
+    }
+
+    /// <summary>The first account whose provider and label, ignoring case, another row already has; null when all differ.</summary>
+    private static QuotaAccount? DuplicateQuotaLabel(QuotaAccount[]? accounts)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var a in (accounts ?? []).OfType<QuotaAccount>())
+        {
+            var label = (a.Label ?? "").Trim();
+            if (label.Length == 0) continue; // a blank label is given a name of its own in Normalize
+            if (!seen.Add((a.Provider ?? "").Trim() + "@" + label)) return a;
         }
         return null;
     }
@@ -2082,12 +2105,13 @@ public sealed partial class ConfigStore(string path)
             .DistinctBy(a => a.Key(), StringComparer.OrdinalIgnoreCase)
             .Take(QuotaAccountsConfig.MaxAccounts)
             .ToArray();
-        // an account that has no id yet gets one: it stays with the account when the label changes
-        var quotaAccountIds = c.QuotaAccounts.Select(a => a.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // an account that has no id yet gets one, and an id two hand-edited rows share is replaced: an id stays with
+        // the account when its label changes, and a key is never restored onto another row by a shared id
+        var quotaAccountIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var account in c.QuotaAccounts)
         {
             if (account.Id.Length > 32) account.Id = account.Id[..32];
-            if (account.Id.Length > 0) continue;
+            if (account.Id.Length > 0 && quotaAccountIds.Add(account.Id)) continue;
             do { account.Id = Guid.NewGuid().ToString("N")[..12]; } while (!quotaAccountIds.Add(account.Id));
         }
         c.Cursor ??= new();

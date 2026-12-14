@@ -116,10 +116,41 @@ public sealed class QuotaAccountTests : IDisposable
     }
 
     [Fact]
-    public void TheSameAccountIsKeptOnce()
+    public void TheSameAccountIsKeptOnceWhenTheFileIsHandEdited()
     {
-        var c = SavedConfig("""{"quotaAccounts":[{"provider":"zai","label":"work","apiKey":"k"},{"provider":"ZAI","label":"Work"}]}""");
+        var path = Path.Combine(_root, "hand-edited.json");
+        File.WriteAllText(path, """{"quotaAccounts":[{"provider":"zai","label":"work","apiKey":"k"},{"provider":"ZAI","label":"Work"}]}""");
+        var c = new ConfigStore(path).Get();
         Assert.Single(c.QuotaAccounts);
+    }
+
+    [Fact]
+    public void TwoRowsWithTheSameLabelAreRefusedOnSave()
+    {
+        var path = Path.Combine(_root, "duplicate-labels.json");
+        File.WriteAllText(path, "{}");
+        var store = new ConfigStore(path);
+
+        var error = store.Save("""{"quotaAccounts":[{"provider":"zai","label":"work","apiKey":"k"},{"provider":"zai","label":"Work","apiKey":"k2"}]}""");
+
+        Assert.NotNull(error);
+        Assert.Contains("another label", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TwoRowsThatShareAnIdGetTheirOwn()
+    {
+        var c = SavedConfig("""{"quotaAccounts":[{"provider":"zai","label":"work","id":"same"},{"provider":"zai","label":"personal","id":"same"}]}""");
+        Assert.Equal("same", c.QuotaAccounts[0].Id);
+        Assert.NotEqual(c.QuotaAccounts[0].Id, c.QuotaAccounts[1].Id);
+    }
+
+    [Fact]
+    public void AQuotaRingSetToAnAccountKeepsItsProviderPolled()
+    {
+        var c = SavedConfig("""{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotaring","enabled":true,"options":{"provider":"zai@work"}}]}]}""");
+        Assert.True(c.ShowZaiQuota());
+        Assert.False(c.ShowOllamaQuota());
     }
 
     [Fact]
@@ -169,6 +200,51 @@ public sealed class QuotaAccountTests : IDisposable
     }
 
     [Fact]
+    public void AKeyDoesNotFollowARowToAnotherProvider()
+    {
+        var stored = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "work", ApiKey = "secret" }] };
+        var proposed = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "ollama", Label = "work" }] };
+
+        Assert.False(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Null(proposed.QuotaAccounts[0].ApiKey);
+    }
+
+    [Fact]
+    public void TwoRowsThatShareAnIdDoNotBothTakeTheFirstKey()
+    {
+        var stored = new AgentConfig
+        {
+            QuotaAccounts =
+            [
+                new QuotaAccount { Id = "same", Provider = "zai", Label = "work", ApiKey = "a" },
+                new QuotaAccount { Id = "same", Provider = "zai", Label = "personal", ApiKey = "b" },
+            ],
+        };
+        var proposed = new AgentConfig
+        {
+            QuotaAccounts =
+            [
+                new QuotaAccount { Id = "same", Provider = "zai", Label = "work" },
+                new QuotaAccount { Id = "same", Provider = "zai", Label = "personal" },
+            ],
+        };
+
+        Assert.True(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Equal("a", proposed.QuotaAccounts[0].ApiKey);
+        Assert.Equal("b", proposed.QuotaAccounts[1].ApiKey);
+    }
+
+    [Fact]
+    public void ANullRowDoesNotStopTheOtherAccountsFromKeepingTheirKeys()
+    {
+        var stored = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "work", ApiKey = "secret" }] };
+        var proposed = new AgentConfig { QuotaAccounts = [null!, new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "work" }] };
+
+        Assert.True(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Equal("secret", proposed.QuotaAccounts[1]!.ApiKey);
+    }
+
+    [Fact]
     public void ARenamedAccountKeepsItsKey()
     {
         var stored = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "work", ApiKey = "secret" }] };
@@ -213,6 +289,22 @@ public sealed class QuotaAccountTests : IDisposable
         Assert.DoesNotContain(WorkKey, published, StringComparison.Ordinal);
         Assert.DoesNotContain(PersonalKey, published, StringComparison.Ordinal);
         Assert.DoesNotContain(log.Lines, line => line.Contains(WorkKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARenamedAccountKeepsItsReaderAndItsRetryWindow()
+    {
+        var (agent, http, log) = Agent();
+        http.Reply = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "work", ApiKey = WorkKey }], Now, default);
+        Assert.Single(http.Urls);
+        // the same account, renamed: its reader is the same one, so the refused key is not sent again at once
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Id = "abcdef123456", Provider = "zai", Label = "office", ApiKey = WorkKey }], Now + 60_000, default);
+
+        Assert.Single(http.Urls);
+        var card = Assert.Single(agent.Snapshot(Now + 60_000), p => p.Id == "zai@office");
+        Assert.NotNull(card.Error);
     }
 
     [Fact]

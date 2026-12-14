@@ -359,7 +359,8 @@ endpoint refuses it.
 **Other accounts of a plan** keep more than one account of the plans that are read with an API key (Z.ai, Ollama Cloud,
 the MiniMax Token Plan). Add them in **Settings › General › AI quotas & CodexBar › Other accounts**: pick the provider,
 name the account (the card reads "Z.ai · work") and paste that account's key. The key is write-only like the provider's
-own key: the page never shows it again, and leaving the field empty keeps the saved key. Every account gets a card of
+own key: the page never shows it again; leaving the field untouched keeps the saved key, and clearing it removes the
+key. Every account gets a card of
 its own on the AI quotas widget, next to the card of the provider's own key, and each one is read with its own key,
 its own schedule and its own back-off: an account that is refused or rate limited never stands in for another. A widget
 set to a provider shows every account of that provider. An account without a key gets a card that says so, and nothing
