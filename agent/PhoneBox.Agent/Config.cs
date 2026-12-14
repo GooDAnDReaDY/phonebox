@@ -366,9 +366,31 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowVibeQuota() => ShowProviderQuota("vibe");
 
-    // A widget shows a provider when its Providers list names the provider or one of its accounts ("zai@work"):
-    // the panel matches the same way (quotaWanted in main.js).
-    private bool ProviderSelected(WidgetConfig w, string id)
+    /// <summary>
+    /// True when an enabled page shows quotas of this card: the exact id (`"zai@work"`), or a widget or ring set to
+    /// its provider ("zai" shows every Z.ai account, as the panel's quotaWanted does). A Quota ring with no provider
+    /// set is set to Claude, as the panel's default.
+    /// </summary>
+    internal bool ShowsQuota(string id)
+    {
+        var provider = id.Split('@')[0];
+        return Widgets(enabledPagesOnly: true)
+            .Any(w => w.Type switch
+            {
+                "codexbar" or "quotas" => WidgetShowsCard(w, id, provider),
+                "clock" => w.Bool("status") != false && WidgetShowsCard(w, id, provider),
+                "quotaring" => (w.Str("provider") ?? "claude") is var ring && (ring == id || ring == provider),
+                _ => false,
+            });
+    }
+
+    private static bool WidgetShowsCard(WidgetConfig w, string id, string provider)
+    {
+        if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
+            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && e.GetString() is var p && (p == id || p == provider));
+        return CodexBar.Providers.Any(p => p == id || p == provider);
+    }
+
     {
         if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
             // case-sensitive, as the panel compares them: "CODEX" shows no Codex card, so it starts no polling either
@@ -1276,7 +1298,7 @@ public sealed class RuleConfig : RuleCondition
     public string? LoadProblem { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
