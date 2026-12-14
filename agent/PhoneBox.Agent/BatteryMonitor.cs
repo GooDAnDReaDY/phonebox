@@ -97,7 +97,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                 {
                     _sonixTask = Task.Run(() =>
                     {
-                        var (sonix, error) = WindowsSonix();
+                        var (sonix, error) = WindowsSonix(() => SonixEnabled);
                         if (error is not null) log.LogDebug("batteries (sonix): {Msg}", error);
                         lock (_publishLock)
                         {

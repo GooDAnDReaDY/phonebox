@@ -89,8 +89,36 @@ public sealed partial class BatteryMonitor
         return name.Length == 0 ? null : name;
     }
 
+    /// <summary>
+    /// Tells two devices of the same model apart: the same Sonix device on two receivers has the same name, and
+    /// the merge that follows would keep only one of them.
+    /// </summary>
+    internal static void DisambiguateSonixNames(List<DeviceBattery> readings)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < readings.Count; i++)
+        {
+            var name = readings[i].Name;
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (!seen.TryGetValue(name, out var count))
+            {
+                seen[name] = 1;
+                continue;
+            }
+            count++;
+            seen[name] = count;
+            readings[i] = readings[i] with { Name = $"{name} ({count})" };
+        }
+    }
+
+    /// <summary>
+    /// Whether a scan must stop, because the setting was turned off while it ran: reading the keyboards sends requests
+    /// over USB, and a setting that is off asks for none.
+    /// </summary>
+    internal static bool SonixStopped(Func<bool>? stillEnabled) => stillEnabled?.Invoke() == false;
+
 #if WINDOWS
-    private static (List<DeviceBattery> Devices, string? Error) WindowsSonix()
+    private static (List<DeviceBattery> Devices, string? Error) WindowsSonix(Func<bool>? stillEnabled = null)
     {
         var readings = new List<DeviceBattery>();
         var handledDevices = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -141,7 +169,9 @@ public sealed partial class BatteryMonitor
                         // One dongle exposes the collection once: it is asked once.
                         var physicalId = GetPhysicalDeviceId(path, devData.DevInst);
                         if (!handledDevices.Add(physicalId)) continue;
-                        if (ReadSonixDevice(path, infoHandle, deadline) is { } device) readings.Add(device);
+                        // the setting can be turned off while the scan runs: no more requests then
+                        if (SonixStopped(stillEnabled)) break;
+                        if (ReadSonixDevice(path, infoHandle, deadline, stillEnabled) is { } device) readings.Add(device);
                     }
                     catch (Exception ex) { lastError ??= ex.Message; }
                     finally { Marshal.FreeHGlobal(mem); }
@@ -151,11 +181,14 @@ public sealed partial class BatteryMonitor
         }
         catch (Exception ex) { lastError ??= ex.Message; }
 
+        // Two keyboards of the same model have the same name: they are told apart, so that the merge below keeps
+        // both of them.
+        DisambiguateSonixNames(readings);
         return (MergeRazerIntoBluetooth([], readings), lastError);
     }
 
     /// <summary>The battery of the keyboard on one dongle, or null when it does not answer.</summary>
-    private static DeviceBattery? ReadSonixDevice(string path, SafeFileHandle infoHandle, long deadline)
+    private static DeviceBattery? ReadSonixDevice(string path, SafeFileHandle infoHandle, long deadline, Func<bool>? stillEnabled)
     {
         // GENERIC_READ | GENERIC_WRITE, shared so that the keyboard's own software keeps its handle, overlapped so
         // every call can time out.
@@ -168,6 +201,8 @@ public sealed partial class BatteryMonitor
         // up, so it is asked a few times, with a pause in between.
         for (var attempt = 0; attempt < SonixAttempts && level is null; attempt++)
         {
+            // the setting can be turned off while the keyboards are read: no more requests then
+            if (SonixStopped(stillEnabled)) return null;
             if (attempt > 0)
             {
                 if (Environment.TickCount64 >= deadline) break;

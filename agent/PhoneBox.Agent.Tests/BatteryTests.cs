@@ -935,4 +935,47 @@ public class BatteryTests
     public void SonixEnabled_IsOffWithoutTheSetting()
         => Assert.False(new BatteryMonitor(
             Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance).SonixEnabled);
+
+    [Fact]
+    public void SonixStopped_StopsTheScanWhenTheSettingIsTurnedOff()
+    {
+        // a scan that does not watch the setting is never stopped
+        Assert.False(BatteryMonitor.SonixStopped(null));
+        Assert.False(BatteryMonitor.SonixStopped(() => true));
+        // turned off while the scan runs: no more requests
+        Assert.True(BatteryMonitor.SonixStopped(() => false));
+    }
+
+    [Fact]
+    public void DisambiguateSonixNames_TellsTwoDevicesOfTheSameModelApart()
+    {
+        var readings = new List<DeviceBattery>
+        {
+            new("F108Pro", 10, "mouse", null),
+            new("F108Pro", 90, "mouse", null),
+            new("MX Master", 50, "mouse", null),
+        };
+
+        BatteryMonitor.DisambiguateSonixNames(readings);
+
+        Assert.Equal("F108Pro", readings[0].Name);
+        Assert.Equal("F108Pro (2)", readings[1].Name);
+        Assert.Equal("MX Master", readings[2].Name);
+    }
+
+    [Fact]
+    public void TwoSonixDevicesOfTheSameModel_BothReachTheWidget()
+    {
+        var readings = new List<DeviceBattery>
+        {
+            new("F108Pro", 10, "mouse", null),
+            new("F108Pro", 90, "mouse", null),
+        };
+
+        BatteryMonitor.DisambiguateSonixNames(readings);
+        var merged = BatteryMonitor.MergeRazerIntoBluetooth([], readings);
+
+        // the merge keeps one reading per name: the devices have to be told apart before it
+        Assert.Equal(2, merged.Count);
+    }
 }
