@@ -203,23 +203,26 @@ public sealed partial class BatteryMonitor
                 }
 
                 // Every dongle is asked once first: a dongle that does not answer must not take the whole budget
-                // before the next one is read.
-                var pending = new List<string>();
-                foreach (var path in dongles)
+                // before the next one is read. A reading keeps its dongle's place in the list, so that the retry pass
+                // does not change which keyboard of the same model gets the " (2)" name.
+                var readingsByDongle = new DeviceBattery?[dongles.Count];
+                var pending = new List<int>();
+                for (var i = 0; i < dongles.Count; i++)
                 {
                     if (Environment.TickCount64 >= deadline) break;
                     // the setting can be turned off while the scan runs: no more requests then
                     if (SonixStopped(stillEnabled)) break;
-                    if (ReadSonixDevice(path, deadline, stillEnabled, 1) is { } device) readings.Add(device);
-                    else pending.Add(path);
+                    if (ReadSonixDevice(dongles[i], deadline, stillEnabled, 1) is { } device) readingsByDongle[i] = device;
+                    else pending.Add(i);
                 }
                 // The dongles that did not answer are asked again, with a pause in between.
-                foreach (var path in pending)
+                foreach (var i in pending)
                 {
                     if (Environment.TickCount64 >= deadline) break;
                     if (SonixStopped(stillEnabled)) break;
-                    if (ReadSonixDevice(path, deadline, stillEnabled, SonixAttempts - 1) is { } device) readings.Add(device);
+                    if (ReadSonixDevice(dongles[i], deadline, stillEnabled, SonixAttempts - 1) is { } device) readingsByDongle[i] = device;
                 }
+                readings.AddRange(readingsByDongle.OfType<DeviceBattery>());
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
         }
