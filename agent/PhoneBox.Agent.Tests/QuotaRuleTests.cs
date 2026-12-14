@@ -109,4 +109,59 @@ public sealed class QuotaRuleTests : IDisposable
         Assert.False(push.Snapshot().ContainsKey("s_grok"));
         Assert.False(push.Snapshot().ContainsKey("s_zai"));
     }
+    [Fact]
+    public void QuotaStaleFiresOnAnOldReadingWhoseLastRefreshFailed()
+    {
+        var old = Now - 2 * 3_600_000;
+        var quotas = new QuotaMonitor(NullLogger<QuotaMonitor>.Instance);
+        quotas.SetStateForTest(
+            commandCode: new QuotaProvider("commandcode", "Command Code", "Pro", [new QuotaLimit("Weekly", 40, null, 604800, "normal")], null, old, "HTTP 500"));
+        var (engine, push) = Engine("""
+            {"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["commandcode"]}}]}],
+             "rules":[{"id":"stale-cc","name":"Command Code stale","when":"quota-stale","match":"commandcode","value":10,"then":"push","key":"s_cc","pushValue":"{detail}","whileActive":true}]}
+            """, quotas);
+
+        engine.Evaluate();
+
+        Assert.Contains("stale-cc", engine.Active());
+        Assert.True(push.Snapshot().ContainsKey("s_cc"));
+    }
+
+    [Fact]
+    public void ShowsQuotaMatchesAnAccountIdAndTheDefaultRingProvider()
+    {
+        var path = Path.Combine(_dir, "shows.json");
+        File.WriteAllText(path, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai@work"]}},{"id":"r","type":"quotaring","enabled":true,"options":{}}]}]}""");
+        var c = new ConfigStore(path).Get();
+        Assert.True(c.ShowsQuota("zai@work"));
+        Assert.False(c.ShowsQuota("zai"));
+        Assert.True(c.ShowsQuota("claude")); // a ring with no provider is Claude
+    }
+
+    [Fact]
+    public void QuotaStaleFiresForAnAccountTheWidgetSelectsById()
+    {
+        var old = Now - 2 * 3_600_000;
+        var quotas = new QuotaMonitor(NullLogger<QuotaMonitor>.Instance);
+        quotas.SetStateForTest(external: [new QuotaProvider("zai@work", "Z.ai · work", "Pro", [new QuotaLimit("5-hour", 40, null, 18000, "normal")], null, old, null)]);
+        var (engine, push) = Engine("""
+            {"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai@work"]}}]}],
+             "rules":[{"id":"stale-account","name":"Account stale","when":"quota-stale","match":"zai@work","value":10,"then":"push","key":"s_acc","pushValue":"{detail}","whileActive":true}]}
+            """, quotas);
+
+        engine.Evaluate();
+
+        Assert.Contains("stale-account", engine.Active());
+        Assert.True(push.Snapshot().ContainsKey("s_acc"));
+    }
+
+    [Fact]
+    public void AStaleRuleKeepsAMinutesValueAboveOneHundred()
+    {
+        var path = Path.Combine(_dir, "stale-rule.json");
+        File.WriteAllText(path, """{"rules":[{"id":"s","name":"S","when":"quota-stale","value":120,"then":"notify"}]}""");
+        Assert.Equal(120, new ConfigStore(path).Get().Rules[0].Value);
+        Assert.Null(new ConfigStore(path).Save("""{"rules":[{"id":"s","name":"S","when":"quota-stale","value":120,"then":"notify"}]}"""));
+        Assert.Equal(120, new ConfigStore(path).Get().Rules[0].Value);
+    }
 }

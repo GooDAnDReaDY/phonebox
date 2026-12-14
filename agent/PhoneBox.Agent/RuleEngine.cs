@@ -425,15 +425,16 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             }
             case "quota-stale":
             {
-                // a reading with no error that is older than N minutes, for a provider an enabled page still shows: a
-                // provider that was switched off on purpose is not polled, so its old reading is not stale
+                // a reading older than N minutes, for a provider an enabled page still shows: a provider that was switched
+                // off on purpose is not polled, so its old reading is not stale. An error keeps the old UpdatedAt (a failed
+                // refresh), which is exactly the reading that stopped refreshing: it counts here as well as in quota-error.
                 var minutes = r.Value ?? 60;
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var cfg = config.Get();
                 foreach (var q in quotas.Snapshot())
                 {
                     if (names.Length > 0 && !names.Any(n => q.Id.Contains(n, StringComparison.OrdinalIgnoreCase) || q.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;
-                    if (q.Error is not null || q.UpdatedAt is not { } updated) continue; // an error has its own trigger
+                    if (q.UpdatedAt is not { } updated) continue; // never read: no age yet
                     if (!cfg.ShowsQuota(q.Id)) continue;
                     if (now - updated < minutes * 60_000L) continue;
                     return (true, $"{q.Name}: no update for {Age(now - updated)}");

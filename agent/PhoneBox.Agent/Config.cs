@@ -367,7 +367,7 @@ public sealed class AgentConfig
     public bool ShowVibeQuota() => ShowProviderQuota("vibe");
 
     /// <summary>
-    /// True when an enabled page shows quotas of this card: the exact id (`"zai@work"`), or a widget or ring set to
+    /// True when an enabled page shows quotas of this card: the exact id ("zai@work"), or a widget or ring set to
     /// its provider ("zai" shows every Z.ai account, as the panel's quotaWanted does). A Quota ring with no provider
     /// set is set to Claude, as the panel's default.
     /// </summary>
@@ -384,13 +384,16 @@ public sealed class AgentConfig
             });
     }
 
-    private static bool WidgetShowsCard(WidgetConfig w, string id, string provider)
+    private bool WidgetShowsCard(WidgetConfig w, string id, string provider)
     {
         if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
             return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && e.GetString() is var p && (p == id || p == provider));
         return CodexBar.Providers.Any(p => p == id || p == provider);
     }
 
+    // A widget shows a provider when its Providers list names the provider or one of its accounts ("zai@work"):
+    // the panel matches the same way (quotaWanted in main.js).
+    private bool ProviderSelected(WidgetConfig w, string id)
     {
         if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
             // case-sensitive, as the panel compares them: "CODEX" shows no Codex card, so it starts no polling either
@@ -2452,6 +2455,7 @@ public sealed partial class ConfigStore(string path)
         }
         r.Conditions = null;
         if (r.Value is { } v) r.Value = r.When == "calendar-soon" ? RuleEngine.CalendarSoonMinutes(v)
+            : r.When == "quota-stale" ? Math.Clamp(v, 1, 10080)
             : Math.Clamp(v, 0, r.When switch { "idle" => 1440, "ping-high" => 10000, _ => 100 });
         r.Op = r.Op is ">" or ">=" or "<" or "<=" or "=" or "!=" or "stale" ? r.Op : null;
         // seconds without an update: 1 s to a day, a minute when the box was left empty or holds text ("Infinity" too)
