@@ -864,4 +864,75 @@ public class BatteryTests
         var cabled = BatteryMonitor.CorsairDeviceBattery(0x0A69, 91, true);
         Assert.Equal([cabled], BatteryMonitor.MergeRazerIntoBluetooth([], [onReceiver, cabled]));
     }
+
+    // ---------------------------------------------------------------- SONiX (AULA / AJAZZ 2.4 GHz dongle)
+
+    /// <summary>A frame of the dongle, as it answers a request for the battery level.</summary>
+    private static byte[] SonixFrame(byte level, bool goodChecksum = true)
+    {
+        var frame = new byte[BatteryMonitor.SonixReportLength];
+        frame[1] = BatteryMonitor.SonixCommand;
+        frame[2] = BatteryMonitor.SonixSubCommand;
+        frame[4] = level;
+        frame[BatteryMonitor.SonixReportLength - 1] = goodChecksum
+            ? BatteryMonitor.SonixChecksum(frame, 1, BatteryMonitor.SonixReportLength - 2)
+            : (byte)0;
+        return frame;
+    }
+
+    [Fact]
+    public void BuildSonixRequest_AsksForTheBatteryLevelAndChecksumsIt()
+    {
+        var request = BatteryMonitor.BuildSonixRequest();
+
+        Assert.Equal(BatteryMonitor.SonixReportLength, request.Length);
+        Assert.Equal(0, request[0]); // the report id
+        Assert.Equal(0x20, request[1]);
+        Assert.Equal(0x01, request[2]);
+        Assert.All(request[3..^1], b => Assert.Equal(0, b));
+        Assert.Equal(BatteryMonitor.SonixChecksum(request, 1, BatteryMonitor.SonixReportLength - 2), request[^1]);
+    }
+
+    [Fact]
+    public void SonixChecksum_SumsTheBytesOfTheFrame()
+    {
+        var frame = new byte[] { 0x00, 0x20, 0x01, 0x00, 0x64 };
+
+        // 0x20 + 0x01 + 0x00 + 0x64 = 0x85
+        Assert.Equal(0x85, BatteryMonitor.SonixChecksum(frame, 1, 4));
+    }
+
+    [Fact]
+    public void ParseSonixReply_TakesOnlyAFrameWithTheRightChecksum()
+    {
+        Assert.Equal(100, BatteryMonitor.ParseSonixReply(SonixFrame(100)));
+        Assert.Equal(64, BatteryMonitor.ParseSonixReply(SonixFrame(64)));
+
+        // a broken checksum, another command, a short frame
+        Assert.Null(BatteryMonitor.ParseSonixReply(SonixFrame(100, goodChecksum: false)));
+        var other = SonixFrame(100);
+        other[2] = 0x02;
+        Assert.Null(BatteryMonitor.ParseSonixReply(other));
+        Assert.Null(BatteryMonitor.ParseSonixReply(new byte[8]));
+    }
+
+    [Fact]
+    public void SonixBatteryLevel_HasNothingToShowWhenTheKeyboardIsOff()
+    {
+        Assert.Equal(100, BatteryMonitor.SonixBatteryLevel(SonixFrame(100)));
+        // 0: the keyboard is off, out of range or in another mode
+        Assert.Null(BatteryMonitor.SonixBatteryLevel(SonixFrame(0)));
+    }
+
+    [Theory]
+    [InlineData("F108Pro Dongle", "F108Pro")]
+    [InlineData("AJAZZ AK820 MAX 2.4G", "AJAZZ AK820 MAX")]
+    [InlineData("AJAZZ AK980 V2", "AJAZZ AK980 V2")]
+    public void SonixDeviceName_TakesTheNameOfTheKeyboard(string product, string expected)
+        => Assert.Equal(expected, BatteryMonitor.SonixDeviceName(product));
+
+    [Fact]
+    public void SonixEnabled_IsOffWithoutTheSetting()
+        => Assert.False(new BatteryMonitor(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance).SonixEnabled);
 }
