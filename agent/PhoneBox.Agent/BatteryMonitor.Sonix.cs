@@ -117,6 +117,31 @@ public sealed partial class BatteryMonitor
     /// </summary>
     internal static bool SonixStopped(Func<bool>? stillEnabled) => stillEnabled?.Invoke() == false;
 
+    /// <summary>
+    /// The battery level of a keyboard, read with the given ask (one request and the answer it gets). A keyboard that
+    /// is asleep answers nothing: it is asked a few times, with a pause in between. The setting can be turned off
+    /// while the keyboard is read: then no request is made, not before the first try and not after a pause either.
+    /// </summary>
+    internal static int? ReadSonixLevel(Func<bool>? stillEnabled, long deadline, Func<int?> ask, Func<bool>? stop = null)
+    {
+        for (var attempt = 0; attempt < SonixAttempts; attempt++)
+        {
+            // the setting can be turned off while the keyboards are read: no more requests then
+            if (SonixStopped(stillEnabled)) return null;
+            // the keyboard cannot be asked any more (the dongle is gone, the read failed): no further try
+            if (stop?.Invoke() == true) return null;
+            if (attempt > 0)
+            {
+                if (Environment.TickCount64 >= deadline) return null;
+                Thread.Sleep(SonixRetryPauseMs);
+                // the setting can be turned off during the pause: the request is not sent then
+                if (SonixStopped(stillEnabled)) return null;
+            }
+            if (ask() is { } level) return level;
+        }
+        return null;
+    }
+
 #if WINDOWS
     private static (List<DeviceBattery> Devices, string? Error) WindowsSonix(Func<bool>? stillEnabled = null)
     {
@@ -196,33 +221,26 @@ public sealed partial class BatteryMonitor
         if (handle.IsInvalid) return null;
 
         var request = BuildSonixRequest();
-        int? level = null;
+        var stop = false;
         // A keyboard that is asleep answers nothing: the first request can go unanswered while the 2.4 GHz link wakes
         // up, so it is asked a few times, with a pause in between.
-        for (var attempt = 0; attempt < SonixAttempts && level is null; attempt++)
+        var level = ReadSonixLevel(stillEnabled, deadline, () =>
         {
-            // the setting can be turned off while the keyboards are read: no more requests then
-            if (SonixStopped(stillEnabled)) return null;
-            if (attempt > 0)
-            {
-                if (Environment.TickCount64 >= deadline) break;
-                Thread.Sleep(SonixRetryPauseMs);
-            }
             HidD_FlushQueue(handle);
-            if (!WritePaOverlapped(handle, request, 200)) break;
+            if (!WritePaOverlapped(handle, request, 200)) { stop = true; return null; }
 
             var replyDeadline = Environment.TickCount64 + SonixReplyTimeoutMs;
             while (Environment.TickCount64 < replyDeadline)
             {
                 var (report, fatal) = ReadPaOverlapped(handle, SonixReportLength, 100);
-                if (fatal) return null;
+                if (fatal) { stop = true; return null; }
                 if (report is null) continue;
                 // 0 means the keyboard is off, out of range or in another mode: nothing to show.
                 if (SonixBatteryLevel(report) is not { } value) continue;
-                level = value;
-                break;
+                return value;
             }
-        }
+            return null;
+        }, () => stop);
         if (level is null) return null;
 
         var sb = new StringBuilder(256);

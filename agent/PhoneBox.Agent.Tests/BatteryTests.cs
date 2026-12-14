@@ -947,6 +947,35 @@ public class BatteryTests
     }
 
     [Fact]
+    public void SonixRead_AsksAGoodKeyboardOnlyOnce()
+    {
+        var asked = 0;
+        var level = BatteryMonitor.ReadSonixLevel(null, long.MaxValue, () => { asked++; return 90; });
+        Assert.Equal(90, level);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void SonixRead_AsksAnAsleepKeyboardAgain()
+    {
+        var asked = 0;
+        var level = BatteryMonitor.ReadSonixLevel(null, long.MaxValue, () => ++asked >= 2 ? 90 : null);
+        Assert.Equal(90, level);
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public void SonixRead_AsksNoMoreWhenTheSettingIsTurnedOffDuringThePause()
+    {
+        var asked = 0;
+        var enabled = true;
+        // the setting is turned off while the first answer is waited for: the try after the pause is not made
+        var level = BatteryMonitor.ReadSonixLevel(() => enabled, long.MaxValue, () => { asked++; enabled = false; return null; });
+        Assert.Null(level);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
     public void DisambiguateSonixNames_TellsTwoDevicesOfTheSameModelApart()
     {
         var readings = new List<DeviceBattery>
