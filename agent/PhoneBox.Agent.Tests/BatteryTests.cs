@@ -947,6 +947,26 @@ public class BatteryTests
     }
 
     [Fact]
+    public void SonixBackoff_WaitsLongerAfterEachMissAndResetsWhenTheKeyboardAnswers()
+    {
+        var path = "test-sonix-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 1_000));
+            Assert.Equal(61_000, BatteryMonitor.SonixMissed(path, 1_000));
+            Assert.True(BatteryMonitor.SonixBackedOff(path, 60_999));
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 61_000));
+            Assert.Equal(61_000 + 120_000, BatteryMonitor.SonixMissed(path, 61_000));
+            BatteryMonitor.SonixAnswered(path);
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 61_001));
+            Assert.Equal(70_000, BatteryMonitor.SonixMissed(path, 10_000)); // after an answer the wait starts over at a minute
+            BatteryMonitor.SonixForget([]);
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 70_000));
+        }
+        finally { BatteryMonitor.SonixAnswered(path); }
+    }
+
+    [Fact]
     public void SonixRead_AsksAGoodKeyboardOnlyOnce()
     {
         var asked = 0;

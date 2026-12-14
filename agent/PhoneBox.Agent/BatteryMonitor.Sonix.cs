@@ -30,6 +30,12 @@ public sealed partial class BatteryMonitor
     // How often a keyboard that did not answer is asked again, with a pause in between.
     internal const int SonixAttempts = 3;
     internal const int SonixRetryPauseMs = 250;
+    // A keyboard that is off (the dongle answers 0) or asleep is not asked on every 20-second scan: the wait starts
+    // at a minute and doubles up to five minutes, and resets as soon as the keyboard answers.
+    internal const long SonixOffBackoffMs = 60_000;
+    internal const long SonixOffBackoffMaxMs = 300_000;
+    private static readonly Lock SonixOffLock = new();
+    private static readonly Dictionary<string, (long Until, int Misses)> SonixOff = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Builds the request for the battery level. It is the only kind of frame ever sent.</summary>
     internal static byte[] BuildSonixRequest()
@@ -117,6 +123,41 @@ public sealed partial class BatteryMonitor
     /// </summary>
     internal static bool SonixStopped(Func<bool>? stillEnabled) => stillEnabled?.Invoke() == false;
 
+    /// <summary>Whether a dongle is in the back-off after its keyboard was off or did not answer.</summary>
+    internal static bool SonixBackedOff(string path, long now)
+    {
+        lock (SonixOffLock) return SonixOff.TryGetValue(path, out var state) && now < state.Until;
+    }
+
+    /// <summary>
+    /// Records that the keyboard on a dongle was off or did not answer: the next ask waits a minute, then two, four,
+    /// up to five minutes. Returns when the dongle may be asked again.
+    /// </summary>
+    internal static long SonixMissed(string path, long now)
+    {
+        lock (SonixOffLock)
+        {
+            var misses = SonixOff.TryGetValue(path, out var state) ? Math.Min(state.Misses + 1, 8) : 1;
+            var wait = Math.Min(SonixOffBackoffMaxMs, SonixOffBackoffMs << Math.Min(misses - 1, 4));
+            SonixOff[path] = (now + wait, misses);
+            return now + wait;
+        }
+    }
+
+    /// <summary>The keyboard answered: the next scan asks its dongle again without a back-off.</summary>
+    internal static void SonixAnswered(string path)
+    {
+        lock (SonixOffLock) SonixOff.Remove(path);
+    }
+
+    /// <summary>Forgets the back-off of dongles that are no longer plugged in.</summary>
+    internal static void SonixForget(IEnumerable<string> present)
+    {
+        var keep = new HashSet<string>(present, StringComparer.OrdinalIgnoreCase);
+        lock (SonixOffLock)
+            foreach (var gone in SonixOff.Keys.Where(k => !keep.Contains(k)).ToList()) SonixOff.Remove(gone);
+    }
+
     /// <summary>
     /// The battery level of a keyboard, read with the given ask (one request and the answer it gets). A keyboard that
     /// is asleep answers nothing: it is asked a few times, with a pause in between. The setting can be turned off
@@ -202,26 +243,39 @@ public sealed partial class BatteryMonitor
                     finally { Marshal.FreeHGlobal(mem); }
                 }
 
+                // A keyboard that was off or asleep on the last scans is not asked again until its back-off ends;
+                // dongles that are no longer plugged in are forgotten.
+                SonixForget(dongles);
+                var now = Environment.TickCount64;
+                var toAsk = dongles.Where(path => !SonixBackedOff(path, now)).ToList();
+
                 // Every dongle is asked once first: a dongle that does not answer must not take the whole budget
                 // before the next one is read. A reading keeps its dongle's place in the list, so that the retry pass
                 // does not change which keyboard of the same model gets the " (2)" name.
-                var readingsByDongle = new DeviceBattery?[dongles.Count];
+                var readingsByDongle = new DeviceBattery?[toAsk.Count];
                 var pending = new List<int>();
-                for (var i = 0; i < dongles.Count; i++)
+                for (var i = 0; i < toAsk.Count; i++)
                 {
                     if (Environment.TickCount64 >= deadline) break;
                     // the setting can be turned off while the scan runs: no more requests then
                     if (SonixStopped(stillEnabled)) break;
-                    if (ReadSonixDevice(dongles[i], deadline, stillEnabled, 1) is { } device) readingsByDongle[i] = device;
+                    if (ReadSonixDevice(toAsk[i], deadline, stillEnabled, 1) is { } device) { readingsByDongle[i] = device; SonixAnswered(toAsk[i]); }
                     else pending.Add(i);
                 }
-                // The dongles that did not answer are asked again, with a pause in between.
+                // The dongles that did not answer are asked again, with a pause before the first retry and between
+                // the later tries of ReadSonixLevel.
                 foreach (var i in pending)
                 {
                     if (Environment.TickCount64 >= deadline) break;
                     if (SonixStopped(stillEnabled)) break;
-                    if (ReadSonixDevice(dongles[i], deadline, stillEnabled, SonixAttempts - 1) is { } device) readingsByDongle[i] = device;
+                    Thread.Sleep(SonixRetryPauseMs);
+                    if (Environment.TickCount64 >= deadline || SonixStopped(stillEnabled)) break;
+                    if (ReadSonixDevice(toAsk[i], deadline, stillEnabled, SonixAttempts - 1) is { } device) { readingsByDongle[i] = device; SonixAnswered(toAsk[i]); }
                 }
+                // the dongles that still did not answer back off for a while (not when the setting stopped the scan)
+                if (!SonixStopped(stillEnabled))
+                    foreach (var i in pending)
+                        if (readingsByDongle[i] is null) SonixMissed(toAsk[i], Environment.TickCount64);
                 readings.AddRange(readingsByDongle.OfType<DeviceBattery>());
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
