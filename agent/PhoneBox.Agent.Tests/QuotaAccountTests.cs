@@ -255,6 +255,31 @@ public sealed class QuotaAccountTests : IDisposable
     }
 
     [Fact]
+    public void AChangedProviderDoesNotTakeTheKeyOfAnotherAccountRenamedInTheSameSave()
+    {
+        var stored = new AgentConfig
+        {
+            QuotaAccounts =
+            [
+                new QuotaAccount { Id = "id-a", Provider = "zai", Label = "work", ApiKey = "ka" },
+                new QuotaAccount { Id = "id-b", Provider = "ollama", Label = "personal", ApiKey = "kb" },
+            ],
+        };
+        var proposed = new AgentConfig
+        {
+            QuotaAccounts =
+            [
+                new QuotaAccount { Id = "id-a", Provider = "ollama", Label = "personal" }, // changed provider
+                new QuotaAccount { Id = "id-b", Provider = "ollama", Label = "renamed" },
+            ],
+        };
+
+        Assert.True(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Null(proposed.QuotaAccounts[0].ApiKey);
+        Assert.Equal("kb", proposed.QuotaAccounts[1].ApiKey);
+    }
+
+    [Fact]
     public void TheSettingsPageNeverSeesTheKeys()
     {
         var root = JsonNode.Parse("""{"quotaAccounts":[{"provider":"zai","label":"work","apiKey":"secret"}]}""")!.AsObject();

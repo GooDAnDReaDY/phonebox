@@ -1531,9 +1531,12 @@ public sealed class QuotaAccountsConfig
             // the account's own id first, but only within its provider: a row changed from Z.ai to Ollama must not carry
             // the Z.ai key along (it would be sent to ollama.com); a label the user changed keeps the key
             var match = current.FirstOrDefault(c => !used.Contains(c) && c.Id.Length > 0
-                    && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase))
-                ?? current.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase));
+            // the label is only a fallback for a row that has no id yet: a row with an id that changed provider must not
+            // take the key of another account, which may be renamed in the same save
+            if (match is null && account.Id.Length == 0)
+                match = current.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(c.Label, account.Label, StringComparison.OrdinalIgnoreCase));
             if (match?.ApiKey is null) continue;
             used.Add(match);

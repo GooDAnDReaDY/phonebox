@@ -44,6 +44,14 @@ test('accounts can be added, edited and removed, and are saved as provider, labe
   expect(saved.quotaAccounts).toEqual([{ provider: 'ollama', label: 'personal', apiKey: 'secret-key' }]);
 });
 
+test('changing the provider clears the saved-key placeholder', async ({ page }) => {
+  await seed(page, [{ provider: 'zai', label: 'work', apiKeySet: true }]);
+  const row = page.locator('#quotaAccountList .qacct-row').first();
+  await expect(row.locator('input[type=password]')).toHaveAttribute('placeholder', '••••••••');
+  await row.locator('select').selectOption('ollama');
+  await expect(page.locator('#quotaAccountList .qacct-row').first().locator('input[type=password]')).toHaveAttribute('placeholder', '');
+});
+
 test('without an account the page offers only the button that adds one', async ({ page }) => {
   await seed(page, []);
   await expect(page.locator('#quotaAccountList .qacct-row')).toHaveCount(0);
