@@ -52,6 +52,17 @@ test('changing the provider clears the saved-key placeholder', async ({ page }) 
   await expect(page.locator('#quotaAccountList .qacct-row').first().locator('input[type=password]')).toHaveAttribute('placeholder', '');
 });
 
+test('changing the provider clears a typed key too', async ({ page }) => {
+  await seed(page, [{ provider: 'zai', label: 'work', apiKeySet: true }]);
+  const row = page.locator('#quotaAccountList .qacct-row').first();
+  await row.locator('input[type=password]').fill('typed-for-zai');
+  await expect(row.locator('input[type=password]')).toHaveValue('typed-for-zai');
+  await row.locator('select').selectOption('ollama');
+  const after = page.locator('#quotaAccountList .qacct-row').first();
+  await expect(after.locator('input[type=password]')).toHaveValue('');
+  await expect(after.locator('input[type=password]')).toHaveAttribute('placeholder', '');
+});
+
 test('without an account the page offers only the button that adds one', async ({ page }) => {
   await seed(page, []);
   await expect(page.locator('#quotaAccountList .qacct-row')).toHaveCount(0);

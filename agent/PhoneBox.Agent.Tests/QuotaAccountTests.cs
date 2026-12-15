@@ -360,4 +360,42 @@ public sealed class QuotaAccountTests : IDisposable
         Assert.Empty(http.Urls);
         Assert.DoesNotContain(agent.Snapshot(Now), p => p.Id == "zai@work");
     }
+
+    [Fact]
+    public void AChangedProviderRowWithAnIdDoesNotGetTheStoredKeyBack()
+    {
+        var path = Path.Combine(_root, "changed-provider.json");
+        File.WriteAllText(path, """{"quotaAccounts":[{"provider":"zai","label":"work","id":"acct-work","apiKey":"secret"}]}""");
+        var store = new ConfigStore(path);
+        var id = Assert.Single(store.Get().QuotaAccounts).Id;
+        Assert.Equal("acct-work", id);
+
+        // the page leaves the key out after the provider was switched: the row has the id, so it is a new row
+        Assert.Null(store.Save("{\"quotaAccounts\":[{\"provider\":\"ollama\",\"label\":\"work\",\"id\":\"" + id + "\"}]}"));
+
+        var saved = Assert.Single(store.Get().QuotaAccounts);
+        Assert.Equal("ollama", saved.Provider);
+        Assert.Null(saved.ApiKey);
+    }
+
+    [Fact]
+    public void ANullIdIsTreatedAsNoIdAndDoesNotThrow()
+    {
+        var c = SavedConfig("""{"quotaAccounts":[{"provider":"zai","label":"work","id":null}]}""");
+        Assert.Equal("work", Assert.Single(c.QuotaAccounts).Label);
+
+        // with no id the label still restores the key of the same provider and label
+        var stored = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "acct-work", Provider = "zai", Label = "work", ApiKey = "secret" }] };
+        var proposed = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = null!, Provider = "zai", Label = "work" }] };
+        Assert.True(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Equal("secret", proposed.QuotaAccounts[0].ApiKey);
+    }
+
+    [Fact]
+    public void AWidgetThatPicksOnlyAnAccountKeepsItsProviderPolled()
+    {
+        var c = SavedConfig("""{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai@work"]}}]}]}""");
+        Assert.True(c.ShowZaiQuota());
+        Assert.False(c.ShowOllamaQuota());
+    }
 }

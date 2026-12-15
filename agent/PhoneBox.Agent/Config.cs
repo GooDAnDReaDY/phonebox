@@ -357,7 +357,7 @@ public sealed class AgentConfig
     /// Cline is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowClineQuota() => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type is "codexbar" or "quotas" && WidgetIncludesProvider(w, "cline"));
+        .Any(w => w.Type is "codexbar" or "quotas" && ProviderSelected(w, "cline"));
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
@@ -366,23 +366,28 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowVibeQuota() => ShowProviderQuota("vibe");
 
-    private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type switch
-        {
-            "codexbar" or "quotas" => WidgetIncludesProvider(w, id),
-            "clock" => w.Bool("status") != false && WidgetIncludesProvider(w, id),
-            // a ring set to an account ("zai@work") shows that provider's quota too
-            "quotaring" => (w.Str("provider") ?? "").Split('@')[0] == id,
-            _ => false,
-        });
-
-    private bool WidgetIncludesProvider(WidgetConfig w, string id)
+    // A widget shows a provider when its Providers list names the provider or one of its accounts ("zai@work"):
+    // the panel matches the same way (quotaWanted in main.js).
+    private bool ProviderSelected(WidgetConfig w, string id)
     {
         if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
             // case-sensitive, as the panel compares them: "CODEX" shows no Codex card, so it starts no polling either
-            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && e.GetString() == id);
+            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && ProviderMatches(e.GetString(), id));
         return CodexBar.Providers.Any(p => p == id);
     }
+
+    private static bool ProviderMatches(string? chosen, string id)
+        => chosen == id || (chosen is not null && chosen.StartsWith(id + "@", StringComparison.Ordinal));
+
+    private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type switch
+        {
+            "codexbar" or "quotas" => ProviderSelected(w, id),
+            "clock" => w.Bool("status") != false && ProviderSelected(w, id),
+            // a ring set to an account ("zai@work") shows that provider's quota too
+            "quotaring" => ProviderMatches(w.Str("provider"), id),
+            _ => false,
+        });
 }
 
 public sealed class WeatherConfig
@@ -1525,18 +1530,20 @@ public sealed class QuotaAccountsConfig
         if (proposed?.QuotaAccounts is not { } accounts || stored.QuotaAccounts is not { } current) return false;
         var kept = false;
         var used = new HashSet<QuotaAccount>(); // a stored account gives its key to one row only
+        var saved = current.OfType<QuotaAccount>().ToList();
         foreach (var account in accounts.OfType<QuotaAccount>())
         {
             if (account.ApiKey is not null) continue; // the page sent a key: that one is used
             // the account's own id first, but only within its provider: a row changed from Z.ai to Ollama must not carry
             // the Z.ai key along (it would be sent to ollama.com); a label the user changed keeps the key
-            var match = current.FirstOrDefault(c => !used.Contains(c) && c.Id.Length > 0
+            var hasId = !string.IsNullOrEmpty(account.Id);
+            var match = hasId ? saved.FirstOrDefault(c => !used.Contains(c) && !string.IsNullOrEmpty(c.Id)
                 && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase));
-            // the label is only a fallback for a row that has no id yet: a row with an id that changed provider must not
-            // take the key of another account, which may be renamed in the same save
-            if (match is null && account.Id.Length == 0)
-                match = current.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase)) : null;
+            // the label is only a fallback for a row that has no id: a row with an id that did not match is a new row
+            // and must not take the key of another account, which may be renamed in the same save
+            if (match is null && !hasId)
+                match = saved.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(c.Label, account.Label, StringComparison.OrdinalIgnoreCase));
             if (match?.ApiKey is null) continue;
             used.Add(match);

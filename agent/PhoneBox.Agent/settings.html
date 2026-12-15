@@ -6148,7 +6148,7 @@ const QUOTA_ACCOUNT_PROVIDERS = [['zai', 'Z.ai'], ['ollama', 'Ollama'], ['minima
 function renderQuotaAccounts() {
   const accounts = cfg.quotaAccounts ??= [];
   $('quotaAccountList').replaceChildren(...accounts.map((a, i) => h('div', { class: 'qacct-row' },
-    h('select', { onchange: (e) => { if (a.provider !== e.target.value) { a.provider = e.target.value; delete a.apiKeySet; changed(); renderQuotaAccounts(); } } },
+    h('select', { onchange: (e) => { if (a.provider !== e.target.value) { a.provider = e.target.value; delete a.apiKeySet; delete a.apiKey; changed(); renderQuotaAccounts(); } } },
       ...QUOTA_ACCOUNT_PROVIDERS.map(([id, name]) => h('option', { value: id, selected: a.provider === id }, name))),
     h('input', { type: 'text', value: a.label || '', placeholder: 'work', maxlength: '20', oninput: (e) => { a.label = e.target.value; changed(); } }),
     // the key is write-only: the page never had it, so an untouched field leaves it out and the stored one stays
