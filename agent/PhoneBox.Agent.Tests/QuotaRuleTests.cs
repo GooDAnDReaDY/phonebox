@@ -139,6 +139,25 @@ public sealed class QuotaRuleTests : IDisposable
     }
 
     [Fact]
+    public void ShowsQuotaDoesNotMatchAnotherAccountOfTheSameProvider()
+    {
+        var path = Path.Combine(_dir, "shows-other.json");
+        File.WriteAllText(path, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai@other"]}}]}]}""");
+        var c = new ConfigStore(path).Get();
+        // a widget set to another account of Z.ai shows only that account, like quotaWanted in main.js
+        Assert.False(c.ShowsQuota("zai@work"));
+        Assert.False(c.ShowsQuota("zai"));
+        Assert.True(c.ShowsQuota("zai@other"));
+
+        var path2 = Path.Combine(_dir, "shows-provider.json");
+        File.WriteAllText(path2, """{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai"]}}]}]}""");
+        var c2 = new ConfigStore(path2).Get();
+        // a widget set to the provider itself shows its accounts too
+        Assert.True(c2.ShowsQuota("zai@work"));
+        Assert.True(c2.ShowsQuota("zai"));
+    }
+
+    [Fact]
     public void QuotaStaleFiresForAnAccountTheWidgetSelectsById()
     {
         var old = Now - 2 * 3_600_000;
