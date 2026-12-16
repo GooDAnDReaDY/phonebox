@@ -20,7 +20,7 @@ public sealed partial class QuotaMonitor
         Name = "OpenCode Go",
         DefaultPlan = "OpenCode Go",
         NoKeyMessage = OpenCodeGoNoKeyMessage,
-        Url = OpenCodeQuota.UsageUrl,
+        Url = () => OpenCodeQuota.UsageUrl,
         HealthyMs = OpenCodeGoHealthyMs,
         Parse = (body, _) => OpenCodeQuota.Parse(body) is { } r ? new KeyedReading(r.Limits, r.Plan, r.Extra) : null,
     };
