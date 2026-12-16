@@ -150,6 +150,9 @@ public sealed class AgentConfig
     /// <summary>MiniMax Token Plan quotas: the subscription key is write-only and stays on this computer (MINIMAX_API_KEY is used without one).</summary>
     [JsonPropertyName("minimax")]
     public MiniMaxConfig MiniMax { get; set; } = new();
+    /// <summary>Kimi for Coding quotas: the Kimi Code API key is write-only and stays on this computer (KIMI_CODE_API_KEY is used without one).</summary>
+    [JsonPropertyName("kimi")]
+    public KimiConfig Kimi { get; set; } = new();
     /// <summary>
     /// The other accounts of the plans that are read with an API key (Z.ai, Ollama Cloud, the MiniMax Token Plan):
     /// each one gets a card of its own, next to the provider's own card. The keys are write-only and stay on this
@@ -342,6 +345,13 @@ public sealed class AgentConfig
     /// MiniMax is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowMiniMaxQuota() => ShowProviderQuota("minimax");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Kimi for Coding quotas: a Quotas or
+    /// CodexBar widget, or a Clock with its status line, whose providers include Kimi, or a Quota ring set to Kimi.
+    /// Kimi is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowKimiQuota() => ShowProviderQuota("kimi");
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Command Code quotas: a Quotas or CodexBar
@@ -1463,6 +1473,32 @@ public sealed class MiniMaxConfig
 }
 
 /// <summary>
+/// Kimi for Coding: the Kimi Code API key is write-only and stays on this computer (KIMI_CODE_API_KEY is used without
+/// one). The quota is read from api.kimi.com, the documented host of the Kimi Code usage endpoint.
+/// </summary>
+public sealed class KimiConfig
+{
+    public string? ApiKey { get; set; }
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key, as for the other keys.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["kimi"] is not System.Text.Json.Nodes.JsonObject kimi) return;
+        var set = kimi["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+        kimi.Remove("apiKey");
+        kimi["apiKeySet"] = set;
+    }
+
+    /// <summary>A save without a key (the page never had it) keeps the stored one; "" clears it.</summary>
+    internal static bool KeepApiKey(AgentConfig? proposed, KimiConfig stored)
+    {
+        if (proposed?.Kimi is not { ApiKey: null } kimi || stored.ApiKey is null) return false;
+        kimi.ApiKey = stored.ApiKey;
+        return true;
+    }
+}
+
+/// <summary>
 /// Another account of a plan that is read with an API key: a label for the card and the key itself. The key is
 /// write-only, like the provider's own key: Settings may write it, but never read it back.
 /// </summary>
@@ -1682,6 +1718,7 @@ public sealed partial class ConfigStore(string path)
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
         kept |= MiniMaxConfig.KeepApiKey(proposed, current.MiniMax);
+        kept |= KimiConfig.KeepApiKey(proposed, current.Kimi);
         kept |= QuotaAccountsConfig.KeepApiKeys(proposed, current);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
@@ -2006,7 +2043,7 @@ public sealed partial class ConfigStore(string path)
         c.Plugins ??= new(StringComparer.Ordinal);
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
         // cb_opencode, cb_zai, cb_minimax, cb_commandcode, cb_cline). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "commandcode" or "cline").Distinct().ToArray();
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "kimi" or "commandcode" or "cline").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -2292,6 +2329,9 @@ public sealed partial class ConfigStore(string path)
         c.Zai.ApiKey = string.IsNullOrWhiteSpace(c.Zai.ApiKey) ? null : c.Zai.ApiKey.Trim();
         c.MiniMax ??= new();
         c.MiniMax.ApiKey = string.IsNullOrWhiteSpace(c.MiniMax.ApiKey) ? null : c.MiniMax.ApiKey.Trim();
+        c.Kimi ??= new();
+        // a key of only spaces is no key: a stored one was put back before Normalize, and "" removes it
+        c.Kimi.ApiKey = string.IsNullOrWhiteSpace(c.Kimi.ApiKey) ? null : c.Kimi.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
