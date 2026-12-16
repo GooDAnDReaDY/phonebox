@@ -20,7 +20,7 @@ public sealed partial class QuotaMonitor
         Name = "Kimi",
         DefaultPlan = "Kimi",
         NoKeyMessage = KimiNoKeyMessage,
-        Url = KimiQuota.UsageUrl,
+        Url = () => KimiQuota.UsageUrl,
         HealthyMs = KimiHealthyMs,
         Parse = (body, _) => KimiQuota.Parse(body) is { } r ? new KeyedReading(r.Limits, r.Plan, r.Extra) : null,
     };
