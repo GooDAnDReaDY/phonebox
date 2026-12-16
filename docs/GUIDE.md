@@ -74,7 +74,7 @@ Every page is a 12 × 6 grid. Start a page from one of the 34 templates (or from
 |---|---|
 | **Home** — clock, weather, now playing, CPU / GPU / RAM / network tiles | **Dashboard** — gauges, clock, media and a few shortcut keys |
 | <img src="screenshots/home.png" alt="Home"> | <img src="screenshots/dashboard.png" alt="Dashboard"> |
-| **AI quotas** — Claude, Codex and Grok limits, reset times, "at this pace: full in 1 d 5 h" | **Sessions** — Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity / Pi / Gentle Shell / zcode / MiniMax Code / Command Code / Hermes / Cline sessions and GitHub |
+| **AI quotas** — Claude, Codex and Grok limits, reset times, "at this pace: full in 1 d 5 h" | **Sessions** — Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity / Pi / Gentle Shell / zcode / MiniMax Code / Command Code / Hermes / Cline / Kiro sessions and GitHub |
 | <img src="screenshots/ai.png" alt="AI quotas"> | <img src="screenshots/work.png" alt="Sessions"> |
 | **System** — CPU, GPU, memory, disks, network and ping charts | **Processes** — heaviest apps; tap one to end an instance or all of them |
 | <img src="screenshots/system.png" alt="System"> | <img src="screenshots/procs-sheet.png" alt="Processes"> |
@@ -122,7 +122,7 @@ The default **Bytes per second** shows the same rate as 22 KB/s. The minimum net
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · **Prayer times** (offline daily Islamic prayer times with live countdown) · Pomodoro · **Focus history** · Quick timer · Stopwatch · **Next alarm** (the phone's next alarm, the one in the status bar, with a countdown; tap to open it in the app that set it; phone app only) |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
 | **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them. Every combo is held for 40 ms, which a game polling the keyboard needs to see it; if a game still ignores the keys, turn on **Game mode: send hardware scan codes** there. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too for its keys to reach it) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile (**Show the model and more sensors**, off by default: a CPU or GPU tile names the model in its label and shows temperature and power below it, the GPU tile also the fan, memory and clock) · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
-| **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell, zcode, MiniMax Code, Command Code, Hermes, Cline; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **Gitea** (the pull requests of your own Gitea server: the ones waiting for your review, your own with their CI state, and the unread notifications; read-only; see [below](#gitea) and [GITEA.md](GITEA.md)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
+| **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell, zcode, MiniMax Code, Command Code, Hermes, Cline, Kiro; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **Gitea** (the pull requests of your own Gitea server: the ones waiting for your review, your own with their CI state, and the unread notifications; read-only; see [below](#gitea) and [GITEA.md](GITEA.md)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search, or only the ones named in **Apps to show**; tap one to open it; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
 | **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards by due date, read-only; see [below](#task-board-trello) and [TRELLO.md](TRELLO.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
@@ -357,10 +357,10 @@ The key is never written to the log or sent to the phone. A pay-as-you-go API ke
 endpoint refuses it.
 
 **OpenCode Go quotas** are off by default. Paste the API key of your OpenCode Go plan in **OpenCode Go API key** below
-**Settings тА║ General тА║ AI quotas & CodexBar**, or set the `OPENCODE_GO_API_KEY` environment variable (on Windows,
+**Settings > General > AI quotas & CodexBar**, or set the `OPENCODE_GO_API_KEY` environment variable (on Windows,
 `setx OPENCODE_GO_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user, without a restart,
 unless the agent itself started with `OPENCODE_GO_API_KEY` set; then restart it after changing or removing the key).
-Then tick **OpenCode Go** in **Settings тА║ General тА║ AI quotas & CodexBar** (or pick it in a widget): a saved key alone
+Then tick **OpenCode Go** in **Settings > General > AI quotas & CodexBar** (or pick it in a widget): a saved key alone
 does not show the card. The key is write-only: the page never shows it again, and **Remove the saved key** clears it.
 PhoneBox asks `opencode.ai/inference/go/v1/usage` every 3 minutes, only while an enabled page shows OpenCode Go quotas. The
 card shows the share of the rolling (5-hour), weekly and monthly windows already used, with the reset time. The key is
@@ -387,6 +387,8 @@ and the end of the paid period), over the local link, for the quota card. The ca
 that is out of date is visible.
 
 **Cline quotas** are off by default. They use the sign-in of the Cline CLI on this computer (`cline auth`), so sign in with the CLI first; PhoneBox reads the token from the CLI's own settings file (`~/.cline/data/settings/providers.json` by default; `CLINE_PROVIDER_SETTINGS_PATH` names the file itself, `CLINE_DATA_DIR` the data folder and `CLINE_DIR` its parent, `~/.cline`) without refreshing it. Tick **Cline** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) to ask `api.cline.bot` for the balance every 5 minutes, only while an enabled page shows Cline quotas. Cline has no limits, so it shows on no quota ring and on no clock's status line: only the card of an AI quotas or CodexBar widget shows it, with the dollars left and the name of the plan. The token is never written to the log or sent to the phone.
+
+**Kiro quotas** are off by default. Tick **Kiro** in **Settings › General › AI quotas & CodexBar** (or pick it in an AI quotas, CodexBar or Quota ring widget, or a Clock's status line) to show the plan's credits: the share used of the month's limit, the credits used and the limit, the reset date and the plan's name. PhoneBox asks nothing of the network for it: while the Kiro IDE runs it checks the account's usage about once an hour and writes the answer to its own client log (`q-client.log` under `%APPDATA%\Kiro\logs` on Windows, `~/Library/Application Support/Kiro/logs` on macOS, `~/.config/Kiro/logs` on Linux), and the agent reads the last complete answer there once a minute, only while an enabled page shows Kiro quotas. Kiro's sign-in and tokens are never opened. The reading is as fresh as the IDE's last check, so with the IDE closed the card keeps the last one, and when the reset date passes the window starts over at zero.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
@@ -600,6 +602,16 @@ count per day, so the widget shows the change since yesterday (**+12 today**) an
 days**) once it has those counts; a repository read for the first time shows only its count. A private or mistyped
 repository shows *Not found, or not public*.
 
+### Widgets that hide when they have nothing to show
+
+**Synced lyrics**, **Notifications**, **Agenda** and **Next up** have **Hide when there is nothing to show** (off by
+default). While it is on, the widget hides itself when it has nothing to show (a song without lyrics or nothing playing,
+no notification, no event) and comes back by itself, like the Discord bar does outside a voice channel. Its cells go to
+a neighbour, which grows into them and goes back when the widget returns. **When hidden, give its space to** picks
+which: the widget above or below it (the default), or the widget right beside it on its left or on its right, which
+has to lie within the hidden widget's rows. So a Now playing card next to a Lyrics card is half the width with lyrics
+and fills the pair without them. The settings preview keeps the widget in place, so the layout can still be arranged.
+
 ## Synced lyrics
 
 The **Synced lyrics** widget shows the words of the song playing on the computer, the sung line lit and kept in the
@@ -675,7 +687,11 @@ section.
   macro's `page:` step takes a page id, its number (1 = first), `next` or `prev`, like `POST /api/goto/{page}`. A page id
   or number switches without a countdown and without waiting for you to stop touching the panel, but still waits while
   page switching is paused or a sheet or permission prompt is open; `next` and `prev` step at once, as they do from
-  the API. On / off keys show
+  the API. **Icon style** (per key, default *Plain*): *Tile* draws a key's emoji as a line icon on a rounded tile in the
+  key's colour, white or near black, whichever reads on that colour, and keeps the key itself neutral. It is drawn by the
+  phone from built-in icons, so it looks the same on every theme, language and computer, and needs no upload. It applies
+  to one emoji that has a built-in line icon; text, other emoji, uploaded pictures and a program's own icon are shown as
+  before. **Icon size** sizes the tile. In `config.json` the key has `"iconStyle": "tile"`. On / off keys show
   their state on the phone (mute does by itself, others from a pushed value). For a pushed value, `layout` is on
   unless it is empty, `0`, `false`, `off` or `no`; `layout=RU` is on while it is `RU`, so one value pushed to
   `/api/push/layout` can light one of several keys (one per keyboard layout, say).
@@ -1249,6 +1265,17 @@ wrote for the session reaches the phone only when **Show Cline session titles on
 question is never used for the row, so a session without a title of its own shows its short name (the working folder and
 a short id), and the working directory itself is shown only while a title is shared.
 
+Kiro sessions (opt-in: **Settings › General › Kiro sessions**, off by default) show recent Kiro chats, from the IDE
+and the CLI alike, from `~/.kiro/sessions` (or `KIRO_HOME`): the workspace folder, the model, the status (working,
+waiting for an approval, idle), the times, the credits the session used and how full its context is. Only a session a
+running Kiro holds a lease on (`~/.kiro/session-leases`) can be working or waiting, so a chat left open in a closed
+Kiro reads as idle. The title Kiro wrote for the chat reaches the phone only when **Show Kiro session titles on the
+phone** is also on; without it the row shows the workspace folder and a short id. **Show the conversation on the
+phone** (off by default) lets you open a session on the phone and read its recent prompts and Kiro's replies, with the
+names of its last steps (only a file name, the program a command starts with or a web host); it is read from the
+session's `messages.jsonl` when you open it, and nothing is sent anywhere but to the phone. Prompts, replies and tool
+arguments never go on the row itself. The session's credits are its own; the plan's usage is the **Kiro** quota below.
+
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in
 flight (at most three as rows, more as `+N`, each with how long it has been running), requests and tokens today, the
@@ -1336,7 +1363,7 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 | it is between two times (`22:00-07:00`) | |
 | a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from Home Assistant, a doorbell…) | run a shortcut |
 | a pushed value has had no update for N seconds (a sensor or a bridge stopped posting). A missing value (never pushed, deleted, or expired by its `ttl`) counts at once, however recent its last push, but only after the agent has run for N seconds | |
-| an AI quota is above a percentage | |
+| an AI quota is above a percentage, has a percentage or less left, has an error (a refused key, an error from the provider, an account without a key), or has had no update for N minutes (a reading older than N minutes of a provider an enabled page still shows, whether or not its last refresh failed). The match picks providers and accounts by name or card id (`claude`, `zai`, `work`) | |
 | a GitHub review is requested · CI fails on my pull request | |
 | a device battery is low · the network is slow or unreachable | |
 | always (with the days and hours below, for schedules) | |
@@ -1440,6 +1467,10 @@ disconnected and come back, or the receiver has been plugged in again.
 AULA and AJAZZ wireless keyboards (the AULA F108 Pro, the AJAZZ AK820 MAX) can be shown there as well (a second switch
 in the same place, also off by default). Their 2.4 GHz dongle answers on a vendor HID collection: PhoneBox asks it for
 the battery level. Nothing is changed on the keyboard, and it answers only while it is switched to 2.4 GHz mode.
+Logitech wireless mice, keyboards and headsets can be shown there as well (a third switch in the same place, also
+off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks the receiver, or the device on its
+cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
+mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 
 ## Security & privacy
 
@@ -1509,6 +1540,12 @@ the battery level. Nothing is changed on the keyboard, and it answers only while
   Cline sessions (opt-in in **Settings › General › Cline sessions**) come from the session
   records Cline writes under `~/.cline/data/sessions`; only the session id, the working directory, the status, the
   model, the times and the token counters are kept, never prompts, replies or tool arguments.
+  Kiro sessions (opt-in in **Settings › General › Kiro sessions**) come from the session folders Kiro writes under
+  `~/.kiro/sessions` (`session.json` and the end of `messages.jsonl`) and the leases under `~/.kiro/session-leases`
+  (only the process id); only the session id, the workspace folder, the model, the status, the times and the credit
+  and context counters are kept, plus the title while **Show Kiro session titles on the phone** is on. The
+  conversation is read only while **Show the conversation on the phone** is on, and only when the phone opens a
+  session.
 - **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
   and **Also watch Cursor in WSL** (Settings › General › Cursor sessions) read the same files in the running distros'
   default users' homes, through `\\wsl.localhost\<distro>`, like OpenCode in WSL: only distros that are already

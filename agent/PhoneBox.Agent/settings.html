@@ -318,6 +318,16 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .key .ki { font-size: 26px; line-height: 1; }
 /* the picture the user uploaded for the key, in place of the emoji, at the emoji's own size */
 .key .ki img { width: 1em; height: 1em; object-fit: contain; display: block; }
+/* Icon style "tile": the same tile the phone draws (see .k-tilebg in the panel's style.css) */
+.key.k-tile { background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); border-color: rgba(255, 255, 255, .1); } /* the colour lives on the tile */
+.key.k-tile .ki { font-size: 30px; }
+.k-tilebg {
+  display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; border-radius: 28%;
+  background: var(--k); color: var(--k-fg, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--k) 86%, #fff), color-mix(in srgb, var(--k) 78%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 3px rgba(0, 0, 0, .35);
+}
+.k-tilebg .ico { width: 58%; height: 58%; margin: 0; vertical-align: 0; }
 .key .kl { font-size: 12.5px; font-weight: 500; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .key.add { background: transparent; color: var(--muted); border: 2px dashed var(--line); }
@@ -1331,12 +1341,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="charge.reminderAutoDismiss"> <span data-i18n="s.battery.reminderAutoDismiss">Dismiss reminders after three seconds</span></label>
       </div>
 
-      <div class="card" data-status="batteries.corsair,batteries.sonix" data-area="device" id="deviceBatteriesCard">
+      <div class="card" data-status="batteries.corsair,batteries.sonix,batteries.logitech" data-area="device" id="deviceBatteriesCard">
         <h3 data-i18n="s.devBatteries.title">Device batteries</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.corsairHint">Show Corsair wireless headsets, mice and keyboards on the Device batteries widget (off by default). PhoneBox then asks their USB receiver, or the device on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.</p>
         <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" data-bind="batteries.corsair" aria-labelledby="corsairBatteriesLabel"><span></span></label> <span id="corsairBatteriesLabel" data-i18n="s.devBatteries.corsair">Read Corsair device batteries</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.sonixHint">Show AULA and AJAZZ wireless keyboards on the Device batteries widget (off by default). PhoneBox then asks their 2.4 GHz dongle for the battery level. Nothing is changed on the keyboard, and it answers only while it is switched to 2.4 GHz mode.</p>
         <div class="row"><label class="switch"><input type="checkbox" data-bind="batteries.sonix" aria-labelledby="sonixBatteriesLabel"><span></span></label> <span id="sonixBatteriesLabel" data-i18n="s.devBatteries.sonix">Read AULA and AJAZZ keyboard batteries</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.logitechHint">Show Logitech wireless mice, keyboards and headsets on the Device batteries widget (off by default). PhoneBox then asks their USB receiver, or the device on its cable, for the battery level and charging state. Nothing is changed on the device, and G HUB keeps working.</p>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="batteries.logitech" aria-labelledby="logitechBatteriesLabel"><span></span></label> <span id="logitechBatteriesLabel" data-i18n="s.devBatteries.logitech">Read Logitech device batteries</span></div>
       </div>
 
       <div class="card" data-status="cursor.sessions" data-area="ai">
@@ -1403,6 +1415,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n="s.cline.hint">Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session's id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cline.sessions" aria-labelledby="clineSessionsLabel"><span></span></label> <span id="clineSessionsLabel" data-i18n="s.cline.sessions">Show Cline sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="cline.shareSessionTitles"> <span data-i18n="s.cline.shareSessionTitles">Show Cline session titles on the phone (Cline writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="kiro.sessions" data-area="ai">
+        <h3 data-i18n="s.kiro.title">Kiro sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.kiro.hint">Show recent Kiro sessions (IDE and CLI) on the AI sessions widget (off by default). Kiro keeps them under ~/.kiro/sessions, and a running Kiro holds a lease on each one it has open (~/.kiro/session-leases). The row shows the workspace folder, the status (working, waiting for an approval, idle), the model, the credits the session used and how full its context is; prompts, replies and tool arguments stay off the row. Kiro's plan usage (credits used of the month's limit) is the "Kiro" provider of the AI quotas widgets, read from the IDE's own log.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="kiro.sessions" aria-labelledby="kiroSessionsLabel"><span></span></label> <span id="kiroSessionsLabel" data-i18n="s.kiro.sessions">Show Kiro sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="kiro.shareSessionTitles"> <span data-i18n="s.kiro.shareSessionTitles">Show Kiro session titles on the phone (Kiro writes a title for each chat)</span></label>
+        <label class="check"><input type="checkbox" data-bind="kiro.shareConversation"> <span data-i18n="s.kiro.shareConversation">Show the conversation on the phone (your recent prompts, Kiro's replies and the names of its last steps, read from the session's messages.jsonl when you open a session)</span></label>
       </div>
 
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
@@ -1541,6 +1561,7 @@ codex</pre>
             <label class="check"><input type="checkbox" id="cb_minimax"> MiniMax</label>
             <label class="check"><input type="checkbox" id="cb_commandcode"> Command Code</label>
             <label class="check"><input type="checkbox" id="cb_cline"> Cline</label>
+            <label class="check"><input type="checkbox" id="cb_kiro"> Kiro</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
@@ -1775,6 +1796,7 @@ codex</pre>
 <script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
+<script src="../panel/locale-zz-hide-empty.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
 <script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
@@ -1784,6 +1806,7 @@ codex</pre>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/locale-zz-hermes.js"></script>
+<script src="../panel/locale-zz-kiro.js"></script>
 <script src="../panel/locale-zz-spectrum-source.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
@@ -1821,6 +1844,7 @@ codex</pre>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/locale-zz-subpage.js"></script>
 <script src="../panel/locale-zz-quota-list.js"></script>
+<script src="../panel/locale-zz-icon-style.js"></script>
 <script src="../panel/locale-zz-widget-list.js"></script>
 <script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
@@ -1831,6 +1855,7 @@ codex</pre>
 <script src="../panel/locale-zz-dev-servers.js"></script>
 <script src="../panel/locale-zz-output-icons.js"></script>
 <script src="../panel/locale-zz-quota-accounts.js"></script>
+<script src="../panel/locale-zz-logitech.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2269,7 +2294,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'opencodego', 'zai', 'minimax', 'commandcode', 'cline'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'opencodego', 'zai', 'minimax', 'commandcode', 'cline', 'kiro'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -6216,6 +6241,9 @@ const TRIGGERS = {
   time: { label: 'it is between', match: '22:00-07:00' },
   push: { label: 'a pushed value', match: 'key, e.g. doorbell' },
   'quota-above': { label: 'an AI quota is above', value: '%', def: 80, match: 'any (or: claude|codex)' },
+  'quota-below': { label: 'an AI quota is left at or below', value: '%', def: 20, match: 'any (or: claude|codex)' },
+  'quota-error': { label: 'an AI quota has an error', match: 'any (or: claude|codex)' },
+  'quota-stale': { label: 'an AI quota has not been updated for', value: 'minutes', def: 60, match: 'any (or: claude|codex)' },
   'review-requested': { label: 'a GitHub review is requested', match: 'any repo (or: api|web)' },
   'ci-failed': { label: 'CI fails on my pull request', match: 'any repo (or: api|web)' },
   'battery-low': { label: 'a device battery is below', value: '%', def: 20, match: 'any device (or: mouse|headset)' },
@@ -6858,17 +6886,30 @@ function paintDeckPicture(ki, s, url) {
     URL.revokeObjectURL(url);
     // the emoji goes back only into a card this image still fills: an error arrives late, and a repaint puts the next
     // picture in the same element, where the error of the picture it replaced must not take its place
-    if (img.parentNode === ki) ki.replaceChildren(rich(s.icon || '•'));
+    if (img.parentNode === ki) { ki.replaceChildren(keyGlyph(s)); ki.closest('.key')?.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg')); }
     // the absence is recorded only while the entry still belongs to this picture: a picture replaced, removed or
     // reloaded meanwhile has its own entry (or one still on its way), which must keep it
     if (deckPics.get(s.id)?.url !== url) return;
     deckPics.set(s.id, { none: true });
   } });
   ki.replaceChildren(img);
+  ki.closest('.key')?.classList.remove('k-tile'); // a picture is not drawn on a tile
+}
+/** The emoji as the phone draws it: with icon style "tile", a single emoji we have a line icon for sits on a tile in the key's colour. */
+function keyGlyph(s) {
+  const name = s.iconStyle === 'tile' ? EMOJI_ICON[String(s.icon == null ? '' : s.icon).replace(/\uFE0F/g, '').trim()] : undefined;
+  if (!name) return rich(s.icon || '•');
+  const tile = document.createElement('span');
+  tile.className = 'k-tilebg';
+  tile.style.setProperty('--k', s.color || '#6b7280');
+  tile.style.setProperty('--k-fg', window.PhoneBoxTileFg ? window.PhoneBoxTileFg(s.color) : '#fff');
+  tile.append(icon(name));
+  return tile;
 }
 /** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
 function paintDeckIcon(ki, s) {
-  ki.replaceChildren(rich(s.icon || '•'));
+  ki.replaceChildren(keyGlyph(s));
+  ki.closest('.key')?.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg'));
   if (!s.id) return;
   const known = deckPics.get(s.id);
   if (known) {
@@ -6912,12 +6953,14 @@ function renderDeck() {
   deck.style.setProperty('--cols', deckCols());
   deck.textContent = '';
   cfg.shortcuts.forEach((s, i) => {
-    const ki = h('span', { class: 'ki' }, rich(s.icon || '•'));
+    const ki = h('span', { class: 'ki' }, keyGlyph(s));
     paintDeckIcon(ki, s);
     const k = h('div', { class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
       onclick: () => { selKey = i; renderDeck(); } },
       ki, h('span', { class: 'kl' }, s.label || '(untitled)'));
     k.style.setProperty('--k', s.color || '#6b7280');
+    // paintDeckIcon ran before the card existed, so its tile class is set here (a picture that arrives later removes it again)
+    k.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg'));
     dragSort(k, cfg.shortcuts, (from, to) => { selKey = to; renderDeck(); changed(); });
     deck.append(k);
   });
@@ -6969,6 +7012,7 @@ function renderEditor() {
           h('div', { class: 'emojis' }, ...EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => { iconIn.value = em; upd('icon', em); } }, rich(em))))),
         customIconField(s),
         iconSizeField(s, upd),
+        iconStyleField(s, upd),
         h('div', { class: 'field' }, h('label', {}, t('s.z.colour')), h('div', { class: 'row' }, colorIn), sw)),
       h('div', {}, ...actionFields(s, upd, text, cmdIn, preset),
         h('div', { class: 'field' }, h('label', {}, tc('Id')), s.id ? h('code', {}, s.id) : h('span', { class: 'hint' }, t('s.k.genOnSave'))))));
@@ -6985,6 +7029,20 @@ function iconSizeField(s, upd) {
       } }, label)));
   return h('div', { class: 'field' }, h('label', {}, t('s.k.iconSize')), h('div', { class: 'row' }, seg),
     h('span', { class: 'hint' }, t('s.k.iconSizeHint')));
+}
+
+// How the phone draws the emoji: as it is, or as a white line icon on a rounded tile in the key's colour. The cards above
+// show the result as you change it. Pictures and program icons are not drawn on a tile.
+function iconStyleField(s, upd) {
+  const styles = [['', tc('Plain')], ['tile', tc('Tile')]];
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': tc('Icon style') },
+    ...styles.map(([v, label]) => h('button', { type: 'button', class: (s.iconStyle || '') === v ? 'on' : '', 'aria-pressed': String((s.iconStyle || '') === v),
+      onclick: (e) => {
+        upd('iconStyle', v || undefined);
+        for (const b of seg.children) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      } }, label)));
+  return h('div', { class: 'field' }, h('label', {}, tc('Icon style')), h('div', { class: 'row' }, seg),
+    h('span', { class: 'hint' }, tc('Tile draws the icon in a rounded square in the key colour. Pictures you upload and program icons are shown as they are.')));
 }
 
 // A custom icon image (PNG, WEBP or SVG) overrides both the emoji and the auto-detected program icon on the phone.
@@ -7176,7 +7234,10 @@ function renderDeckKeysOnly() {
     if (!k) return;
     k.style.setProperty('--k', s.color || '#6b7280');
     // the emoji is the fallback: a card whose uploaded picture arrived keeps the picture
-    if (!deckPics.get(s.id)?.url) k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
+    if (!deckPics.get(s.id)?.url) {
+      k.querySelector('.ki').replaceChildren(keyGlyph(s));
+      k.classList.toggle('k-tile', s.iconStyle === 'tile' && !!k.querySelector('.k-tilebg'));
+    }
     k.querySelector('.kl').textContent = s.label || '(untitled)';
   });
 }
@@ -8117,30 +8178,84 @@ function fillDefaults() {
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
-async function load({ keepView = false } = {}) {
+const sameSettingsValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const settingsRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const settingsIdList = rows => rows.every(row => typeof row?.id === 'string' && row.id)
+  && new Set(rows.map(row => row.id)).size === rows.length;
+
+// Replay only edits newer than the PUT. The returned settings can include normalized fields, newly assigned ids or another tab's changes.
+function rebaseSettings(submitted, draft, server) {
+  if (sameSettingsValue(submitted, draft)) return server;
+  if (settingsRecord(submitted) && settingsRecord(draft) && settingsRecord(server)) {
+    const values = new Map(Object.entries(server));
+    for (const key of Object.keys(submitted)) if (!Object.prototype.hasOwnProperty.call(draft, key)) values.delete(key);
+    for (const [key, value] of Object.entries(draft)) {
+      if (!sameSettingsValue(submitted[key], value)) values.set(key, rebaseSettings(submitted[key], value, server[key]));
+    }
+    const result = Object.fromEntries(values);
+    if (Object.getOwnPropertyDescriptor(draft, 'removing')?.enumerable === false) markRemoving(result);
+    return result;
+  }
+  if ([submitted, draft, server].every(Array.isArray)) {
+    if ([submitted, draft, server].every(settingsIdList)) {
+      const before = new Map(submitted.map(row => [row.id, row]));
+      const local = new Map(draft.map(row => [row.id, row]));
+      const latest = new Map(server.map(row => [row.id, row]));
+      const reordered = submitted.length !== draft.length || submitted.some((row, i) => row.id !== draft[i]?.id);
+      const order = reordered ? [...local.keys(), ...latest.keys()] : [...latest.keys(), ...local.keys()];
+      return [...new Set(order)].flatMap(id => {
+        const original = before.get(id), edited = local.get(id), savedRow = latest.get(id);
+        if (!edited) return !original && savedRow ? [savedRow] : [];
+        const row = rebaseSettings(original, edited, savedRow);
+        return row === undefined ? [] : [row];
+      });
+    }
+    // Newly added rows may still have blank ids when sent. If the lists keep their shape, use the id assigned at that position.
+    if (submitted.length === draft.length && submitted.length === server.length && submitted.every((row, i) =>
+      typeof row?.id === 'string' && settingsRecord(server[i]) && row.id === draft[i]?.id && (!row.id || row.id === server[i].id))) {
+      return draft.map((row, i) => rebaseSettings(submitted[i], row, server[i]));
+    }
+  }
+  return draft;
+}
+
+function renderSettings() {
+  fillDefaults();
+  // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
+  // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
+  if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
+  else localizeCatalog();
+  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+}
+
+async function load({ keepView = false, submitted } = {}) {
   // next to the settings page as ../panel/ (the agent serves the panel there, so does the web demo)
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
   // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
   // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
+  if (!res.ok) throw new Error('Settings could not be read');
   const fresh = await res.json();
+  if (!settingsRecord(fresh)) throw new Error('Invalid settings response');
+  const edits = submitted !== undefined && JSON.stringify(cfg) !== submitted ? cfg : null;
+  const selection = [selPage, selWidget];
   cfgVersion = res.headers.get('X-Config-Version');
   cfg = fresh;
   takeMailSaved(cfg); // before the Mail rows are drawn
-  fillDefaults();
-  // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
-  // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
-  if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
-  else localizeCatalog();
-  forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
-  forgetPagePics(); // and so may a page's own picture
-  jellyfinSavedUrl = cfg.jellyfin.url || ''; // the address the saved key belongs to
-  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+  forgetDeckPics();
+  forgetPagePics();
+  jellyfinSavedUrl = cfg.jellyfin?.url || ''; // the address the saved key belongs to
+  renderSettings();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
+  if (edits) {
+    cfg = rebaseSettings(JSON.parse(submitted), edits, cfg);
+    [selPage, selWidget] = selection;
+    renderSettings();
+  }
   changed(); loadInfo(); loadPhones(); refreshSoundRevs();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
   buildIndex({ keepView }); route({ keepView });
@@ -8181,9 +8296,10 @@ async function doSave() {
   if (badRelease) { toast(badRelease.validationMessage || t('s.couldNotSave'), true); badRelease.reportValidity(); return false; }
   const headers = { 'Content-Type': 'application/json' };
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  const submitted = JSON.stringify(cfg);
   let r;
   try {
-    r = await fetch('/api/settings', { method: 'PUT', headers, body: JSON.stringify(cfg) });
+    r = await fetch('/api/settings', { method: 'PUT', headers, body: submitted });
   } catch (_) {
     toast(t('s.couldNotSave'), true);
     return false;
@@ -8191,7 +8307,11 @@ async function doSave() {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
   picsBefore.clear(); // only a save keeps the new pictures: Phone mic's Set up reads the settings again too
-  await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
+  try { await load({ keepView: true, submitted }); } // the settings were just read again: the same field stays under the pointer
+  catch (_) {
+    toast(t('s.couldNotSave'), true);
+    return false;
+  }
   // Another tab may have disabled an opt-in during installation. Refresh status only, never retry the write.
   if ($('codexMcpRegistration').open && $('codexMcpBtn').dataset.state === 'disabled'
       && cfg.claude?.phoneApprovals && cfg.claude?.codexQuestions) codexMcp('status');
