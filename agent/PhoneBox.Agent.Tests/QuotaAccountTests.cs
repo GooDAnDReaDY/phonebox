@@ -7,9 +7,9 @@ using PhoneBox.Agent;
 using Xunit;
 
 /// <summary>
-/// The other accounts of the plans that are read with an API key (Z.ai, Ollama Cloud, the MiniMax Token Plan):
-/// how they are saved, how a key survives a save that does not carry it, and how each of them is read.
-/// These tests never call the network: every request goes to a script of the test's own.
+/// The other accounts (Z.ai, Ollama Cloud, the MiniMax Token Plan, OpenCode Go, Kimi for Coding by key; Cline and
+/// Command Code by folder or file): how they are saved, how a key survives a save that does not carry it, and how each
+/// of them is read. These tests never call the network: every request goes to a script of the test's own.
 /// </summary>
 public sealed class QuotaAccountTests : IDisposable
 {
@@ -444,5 +444,121 @@ public sealed class QuotaAccountTests : IDisposable
         var c = SavedConfig("""{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"quotas","enabled":true,"options":{"providers":["zai@work"]}}]}]}""");
         Assert.True(c.ShowZaiQuota());
         Assert.False(c.ShowOllamaQuota());
+    }
+
+    [Fact]
+    public async Task AnOpenCodeGoAccountIsAskedWithItsOwnKeyAndGetsACardOfItsOwn()
+    {
+        var (agent, http, log) = Agent();
+        http.Reply = _ => Json("""{"usage":{"rolling":{"status":"ok","percent":5,"resetsAt":"2026-12-14T17:00:00Z"}}}""");
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Provider = "opencodego", Label = "work", ApiKey = WorkKey }], Now, default);
+
+        var card = Assert.Single(agent.Snapshot(Now), p => p.Id == "opencodego@work");
+        Assert.Equal("OpenCode Go · work", card.Name);
+        Assert.Single(card.Limits);
+        Assert.Equal([WorkKey], http.Tokens);
+    }
+
+    [Fact]
+    public async Task AKimiAccountIsAskedWithItsOwnKeyAndGetsACardOfItsOwn()
+    {
+        var (agent, http, log) = Agent();
+        http.Reply = _ => Json("""{"usages":{"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-14T17:00:00Z"}}}""");
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Provider = "kimi", Label = "work", ApiKey = WorkKey }], Now, default);
+
+        var card = Assert.Single(agent.Snapshot(Now), p => p.Id == "kimi@work");
+        Assert.Equal("Kimi · work", card.Name);
+        Assert.Single(card.Limits);
+        Assert.Equal([WorkKey], http.Tokens);
+        Assert.Contains("kimi.com", Assert.Single(http.Urls));
+    }
+
+    [Fact]
+    public async Task AClineAccountReadsTheSignInAtItsOwnFolder()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "cline-work", "settings")).FullName;
+        var file = Path.Combine(dir, "providers.json");
+        await File.WriteAllTextAsync(file, """
+            {"version":1,"providers":{"cline":{"settings":{"provider":"cline","auth":{
+              "accessToken":"workos:fixture-cline-work-key","refreshToken":"fixture-refresh","accountId":"usr-01TEST"}},
+              "tokenSource":"oauth"}}}
+            """);
+        var (agent, http, log) = Agent();
+        http.Reply = r => r.RequestUri!.AbsolutePath.EndsWith("/balance")
+            ? Json("""{"success":true,"data":{"balance":12400000,"userId":"usr-01TEST"}}""")
+            : new HttpResponseMessage(HttpStatusCode.NotFound);
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Provider = "cline", Label = "work", Path = Path.Combine(_root, "cline-work") }], Now, default);
+
+        var card = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline@work");
+        Assert.Equal("Cline · work", card.Name);
+        Assert.Equal("$12.40 left", card.Plan);
+        Assert.Null(card.Error);
+        Assert.Contains("fixture-cline-work-key", http.Tokens);
+        Assert.Contains(http.Urls, url => url.EndsWith("/users/usr-01TEST/balance", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ACommandCodeAccountReadsItsOwnStateFile()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "cc-work")).FullName;
+        var file = Path.Combine(dir, "app-state.json");
+        await File.WriteAllTextAsync(file, """
+            {"accountCache":{"fetchedAt":1797267600000,"result":{"overview":{
+              "windowLimits":{"fiveHour":{"used":20,"cap":100,"resetAt":1797267600000},"weekly":{"used":300,"cap":1000,"resetAt":1797811200000}},
+              "credits":{"monthlyCredits":50},"subscription":{"planId":"individual-goat","currentPeriodEnd":"2027-01-01T00:00:00Z"}}}}}
+            """);
+        var (agent, http, log) = Agent();
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Provider = "commandcode", Label = "work", Path = file }], Now, default);
+
+        var card = Assert.Single(agent.Snapshot(Now), p => p.Id == "commandcode@work");
+        Assert.Equal("Command Code · work", card.Name);
+        Assert.Equal(2, card.Limits.Count);
+        Assert.Null(card.Error);
+        Assert.Empty(http.Urls);
+    }
+
+    [Fact]
+    public async Task AnAccountWithoutAFolderSaysSoAndIsNotRead()
+    {
+        var (agent, http, log) = Agent();
+
+        await agent.ExtraAccountsTickAsync([new QuotaAccount { Provider = "cline", Label = "work" }], Now, default);
+
+        Assert.Empty(http.Urls);
+        var card = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline@work");
+        Assert.Contains("folder", card.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void APathAccountKeepsNoKeyAndAKeyAccountKeepsNoPath()
+    {
+        var c = SavedConfig("""{"quotaAccounts":[{"provider":"cline","label":"work","apiKey":"k","path":"C:/cline"},{"provider":"zai","label":"work","apiKey":"k","path":"C:/x"}]}""");
+        Assert.Equal("C:/cline", c.QuotaAccounts[0].Path);
+        Assert.Null(c.QuotaAccounts[0].ApiKey);
+        Assert.Equal("k", c.QuotaAccounts[1].ApiKey);
+        Assert.Equal("", c.QuotaAccounts[1].Path);
+    }
+
+    [Fact]
+    public void AKeyForAFolderAccountIsNotRestoredByKeepApiKeys()
+    {
+        var stored = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "cline", Label = "work", ApiKey = "secret", Path = "C:/cline" }] };
+        var proposed = new AgentConfig { QuotaAccounts = [new QuotaAccount { Id = "abcdef123456", Provider = "cline", Label = "work", Path = "C:/cline" }] };
+
+        Assert.False(QuotaAccountsConfig.KeepApiKeys(proposed, stored));
+        Assert.Null(proposed.QuotaAccounts[0].ApiKey);
+    }
+
+    [Fact]
+    public void PathHelpersResolveTheFolderOrTheFile()
+    {
+        Assert.Equal(Path.Combine("tmp", "cline-work", "settings", "providers.json"), ClineQuota.ResolveSettingsPath(Path.Combine("tmp", "cline-work")));
+        Assert.Equal(Path.Combine("tmp", "cline-work", "providers.json"), ClineQuota.ResolveSettingsPath(Path.Combine("tmp", "cline-work", "providers.json")));
+        Assert.Equal(Path.Combine("tmp", "cc-work", "app-state.json"), CommandCodeQuota.ResolveStatePath(Path.Combine("tmp", "cc-work")));
+        Assert.Equal(Path.Combine("tmp", "cc-work", "app-state.json"), CommandCodeQuota.ResolveStatePath(Path.Combine("tmp", "cc-work", "app-state.json")));
     }
 }

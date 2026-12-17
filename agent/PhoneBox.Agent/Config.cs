@@ -1646,13 +1646,17 @@ public sealed class KimiConfig
 }
 
 /// <summary>
-/// Another account of a plan that is read with an API key: a label for the card and the key itself. The key is
-/// write-only, like the provider's own key: Settings may write it, but never read it back.
+/// Another account of an AI quota provider: a label for the card and either the account's API key (for the plans read
+/// with a key) or the folder/file of its sign-in (for Cline and Command Code). A key is write-only, like the provider's
+/// own key: Settings may write it, but never read it back.
 /// </summary>
 public sealed class QuotaAccount
 {
-    /// <summary>The providers whose quota is read with an API key: Z.ai, Ollama Cloud and the MiniMax Token Plan.</summary>
-    public static readonly string[] Providers = ["zai", "ollama", "minimax"];
+    /// <summary>The providers that can have more than one account.</summary>
+    public static readonly string[] Providers = ["zai", "ollama", "minimax", "opencodego", "kimi", "cline", "commandcode"];
+
+    /// <summary>The providers whose account holds a folder or file of its sign-in instead of an API key.</summary>
+    public static readonly string[] PathProviders = ["cline", "commandcode"];
 
     /// <summary>How each provider is called on a card.</summary>
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
@@ -1660,12 +1664,16 @@ public sealed class QuotaAccount
         ["zai"] = "Z.ai",
         ["ollama"] = "Ollama",
         ["minimax"] = "MiniMax",
+        ["opencodego"] = "OpenCode Go",
+        ["kimi"] = "Kimi",
+        ["cline"] = "Cline",
+        ["commandcode"] = "Command Code",
     };
 
     /// <summary>Longest label kept: it is part of the card id (zai@work) that the widgets are set to.</summary>
     public const int MaxLabel = 20;
 
-    /// <summary>The provider this account belongs to: "zai", "ollama" or "minimax".</summary>
+    /// <summary>The provider this account belongs to: one of <see cref="Providers"/>.</summary>
     public string Provider { get; set; } = "";
 
     /// <summary>The label on the card: "Z.ai · work".</summary>
@@ -1676,8 +1684,14 @@ public sealed class QuotaAccount
     /// </summary>
     public string Id { get; set; } = "";
 
-    /// <summary>The API key of this account.</summary>
+    /// <summary>The API key of this account (for the providers that are read with a key).</summary>
     public string? ApiKey { get; set; }
+
+    /// <summary>
+    /// The Cline data folder or providers.json, or the Command Code app-state.json or its folder, for an account of
+    /// one of <see cref="PathProviders"/>.
+    /// </summary>
+    public string Path { get; set; } = "";
 
     /// <summary>How the provider is called on a card.</summary>
     public static string NameOf(string provider) => Names.TryGetValue(provider, out var known) ? known : provider;
@@ -1686,7 +1700,7 @@ public sealed class QuotaAccount
     public string Key() => Provider + "@" + Label;
 }
 
-/// <summary>The other accounts of the plans that are read with an API key.</summary>
+/// <summary>The other accounts of the plans that are read with a key or a folder.</summary>
 public sealed class QuotaAccountsConfig
 {
     /// <summary>How many accounts are kept: a few plans, few enough to read quickly.</summary>
@@ -1716,6 +1730,7 @@ public sealed class QuotaAccountsConfig
         var saved = current.OfType<QuotaAccount>().ToList();
         foreach (var account in accounts.OfType<QuotaAccount>())
         {
+            if (QuotaAccount.PathProviders.Contains(account.Provider, StringComparer.OrdinalIgnoreCase)) continue; // a folder/file account has no key
             if (account.ApiKey is not null) continue; // the page sent a key: that one is used
             // the account's own id first, but only within its provider: a row changed from Z.ai to Ollama must not carry
             // the Z.ai key along (it would be sent to ollama.com); a label the user changed keeps the key
@@ -2287,7 +2302,7 @@ public sealed partial class ConfigStore(string path)
             .Select(d => (d, key: d.Label.Length is > 0 and <= ClaudeCredentialDir.MaxLabel && System.IO.Path.IsPathFullyQualified(d.FullPath()) ? d.TryKey() : null))
             .Where(x => x.key is not null && x.key != defaultClaude)
             .DistinctBy(x => x.key).Select(x => x.d).DistinctBy(d => d.Label, StringComparer.OrdinalIgnoreCase).Take(10).ToArray();
-        // the other accounts of the API-key plans: a known provider, a label and a key, each account once
+        // the other accounts of the quota providers: a known provider, a label and a key or path, each account once
         var quotaAccounts = (c.QuotaAccounts ?? [])
             .OfType<QuotaAccount>()
             .Select(a => new QuotaAccount
@@ -2296,9 +2311,16 @@ public sealed partial class ConfigStore(string path)
                 Label = (a.Label ?? "").Trim(),
                 Id = (a.Id ?? "").Trim(),
                 ApiKey = string.IsNullOrWhiteSpace(a.ApiKey) ? null : a.ApiKey.Trim(),
+                Path = (a.Path ?? "").Trim(),
             })
             .Where(a => QuotaAccount.Providers.Contains(a.Provider))
             .ToList();
+        // a folder/file account holds no key, and a key account holds no path
+        foreach (var account in quotaAccounts)
+        {
+            if (QuotaAccount.PathProviders.Contains(account.Provider)) account.ApiKey = null;
+            else account.Path = "";
+        }
         // an account without a label is named after its provider, so that its card says what it is
         foreach (var provider in quotaAccounts.Select(a => a.Provider).Distinct())
         {

@@ -1,5 +1,5 @@
-// The other accounts of the plans that are read with an API key are edited as rows (a provider, a label and a key)
-// with add and remove buttons, and what the rows hold is what the page saves.
+// The other accounts (a provider, a label, and a key or a folder/file) are edited as rows with add and remove buttons,
+// and what the rows hold is what the page saves.
 const { test, expect } = require('@playwright/test');
 
 async function seed(page, accounts) {
@@ -61,6 +61,38 @@ test('changing the provider clears a typed key too', async ({ page }) => {
   const after = page.locator('#quotaAccountList .qacct-row').first();
   await expect(after.locator('input[type=password]')).toHaveValue('');
   await expect(after.locator('input[type=password]')).toHaveAttribute('placeholder', '');
+});
+
+test('a Cline or Command Code account takes a folder or file path instead of a key', async ({ page }) => {
+  await seed(page, [{ provider: 'cline', label: 'work', path: 'C:/cline-work/data' }]);
+  const rows = page.locator('#quotaAccountList .qacct-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator('select')).toHaveValue('cline');
+  await expect(rows.nth(0).locator('input[type=text]').nth(1)).toHaveValue('C:/cline-work/data');
+  await expect(rows.nth(0).locator('input[type=password]')).toHaveCount(0);
+
+  await page.locator('#quotaAccountAdd').click();
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).locator('select').selectOption('commandcode');
+  await expect(rows.nth(1).locator('input[type=password]')).toHaveCount(0);
+  await rows.nth(1).locator('input[type=text]').nth(1).fill('C:/cc/app-state.json');
+  // a key provider has the password field again; switching back keeps the path
+  await rows.nth(1).locator('select').selectOption('zai');
+  await expect(rows.nth(1).locator('input[type=password]')).toHaveCount(1);
+  await rows.nth(1).locator('select').selectOption('commandcode');
+  await expect(rows.nth(1).locator('input[type=text]').nth(1)).toHaveValue('C:/cc/app-state.json');
+});
+
+test('OpenCode Go and Kimi for Coding are offered as key accounts', async ({ page }) => {
+  await seed(page, []);
+  await page.locator('#quotaAccountAdd').click();
+  const row = page.locator('#quotaAccountList .qacct-row').first();
+  const options = await row.locator('select option').evaluateAll((all) => all.map((o) => o.value));
+  expect(options).toEqual(['zai', 'ollama', 'minimax', 'opencodego', 'kimi', 'cline', 'commandcode']);
+  await row.locator('select').selectOption('opencodego');
+  await expect(row.locator('input[type=password]')).toHaveCount(1);
+  await row.locator('select').selectOption('kimi');
+  await expect(row.locator('input[type=password]')).toHaveCount(1);
 });
 
 test('without an account the page offers only the button that adds one', async ({ page }) => {

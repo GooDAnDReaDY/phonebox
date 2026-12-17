@@ -32,6 +32,15 @@ internal static class CommandCodeQuota
         return Path.Combine(appData, "Command Code", "app-state.json");
     }
 
+    /// <summary>
+    /// The state file of an extra account: the path of an app-state.json, or a folder that holds it.
+    /// </summary>
+    internal static string ResolveStatePath(string path)
+    {
+        var trimmed = path.Trim();
+        return trimmed.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? trimmed : Path.Combine(trimmed, "app-state.json");
+    }
+
     /// <summary>The windows the app reports: the field in its state, the label on the card and the length of the window.</summary>
     internal static readonly (string Field, string Label, long WindowSec)[] Windows =
     [

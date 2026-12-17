@@ -43,6 +43,16 @@ internal static class ClineQuota
     }
 
     /// <summary>
+    /// The settings file of an extra account: the path of a providers.json, or a Cline data folder (the one that holds
+    /// settings/providers.json).
+    /// </summary>
+    internal static string ResolveSettingsPath(string path)
+    {
+        var trimmed = path.Trim();
+        return trimmed.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? trimmed : SettingsPath(trimmed);
+    }
+
+    /// <summary>
     /// The CLI's own settings file, where it keeps the sign-in: CLINE_PROVIDER_SETTINGS_PATH when it is set (the CLI
     /// gives it precedence too, in resolveProviderSettingsPath), else providers.json in the data folder.
     /// </summary>
